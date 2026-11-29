@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from lens.core.annotations import parse_annotations
+from lens.core.chat_roles import PLAYER_KB_ID, VOICE_KB_ID
 from lens.core.crawl_graph import (
     ComponentSource,
     CrawlComponent,
@@ -112,7 +113,7 @@ def _module_ids_from_param(raw: Any, module_prefix: str) -> tuple[str, ...]:
 
 
 def chat_session_extra_pins(node: NarrativeNode) -> list[str]:
-    """KB ids from the parent ``[chat:…]`` open annotation (``as_kb_id`` / ``with_kb_id``)."""
+    """KB ids from the parent ``[chat:…]`` open annotation (``voice_kb_id`` / ``player_kb_id``)."""
     if not node.key_path:
         return []
     session_id = node.key_path[-1]
@@ -135,7 +136,7 @@ def chat_session_extra_pins(node: NarrativeNode) -> list[str]:
         ):
             out: list[str] = []
             p = ann.params
-            for key in ("as_kb_id", "with_kb_id"):
+            for key in (VOICE_KB_ID, PLAYER_KB_ID):
                 v = p.get(key)
                 if isinstance(v, str) and v.strip():
                     out.append(v.strip())

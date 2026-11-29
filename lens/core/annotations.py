@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from typing import Any
 import yaml
 
+from lens.core.chat_roles import canonicalize_chat_role_keys
+
 _COMMENT_END = re.compile(r"\]:\s*#\s*$")
 _ORPHANED_COMMENT_END = re.compile(r"^\s*\]:\s*#\s*$")
 _REFERENCE_LINK = re.compile(r"\]:\s*(?!\s*#\s*$)")
@@ -90,6 +92,13 @@ def _is_comment_block(lines: list[str], i: int) -> tuple[int, int] | None:
     return None
 
 
+def _annotation_params(operator: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Chat annotations read legacy role keys under their canonical names (#198)."""
+    if operator == "chat" and params:
+        return canonicalize_chat_role_keys(params)
+    return params
+
+
 def _try_parse_annotation(
     lines: list[str], start: int, end: int
 ) -> ParsedAnnotation | None:
@@ -110,7 +119,7 @@ def _try_parse_annotation(
             id=m.group("id"),
             closing=bool(m.group("close")),
             self_closing=bool(m.group("self_close")),
-            params=params,
+            params=_annotation_params(m.group("operator"), params),
             line_start=start + 1,
             line_end=j,
         )
@@ -127,7 +136,7 @@ def _try_parse_annotation(
             id=m_open.group("id"),
             closing=bool(m_open.group("close")),
             self_closing=bool(m_open.group("self_close")),
-            params=params,
+            params=_annotation_params(m_open.group("operator"), params),
             line_start=start + 1,
             line_end=j + 1 if j < end else j,
         )

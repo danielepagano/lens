@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from lens.core.annotations import parse_annotations
+from lens.core.chat_roles import PLAYER_KB_ID, VOICE_KB_ID
 from lens.core.address import NarrativeAddress
 from lens.core.exceptions import LensException
 from lens.core.narrative import NarrativeNode
@@ -118,10 +119,10 @@ def playback_chat_session_params(node: NarrativeNode) -> dict[str, str]:
             and not ann.self_closing
         ):
             result: dict[str, str] = {}
-            if "as_kb_id" in ann.params:
-                result["as_kb_id"] = str(ann.params["as_kb_id"])
-            if "with_kb_id" in ann.params:
-                result["with_kb_id"] = str(ann.params["with_kb_id"])
+            if VOICE_KB_ID in ann.params:
+                result[VOICE_KB_ID] = str(ann.params[VOICE_KB_ID])
+            if PLAYER_KB_ID in ann.params:
+                result[PLAYER_KB_ID] = str(ann.params[PLAYER_KB_ID])
             return result
     return {}
 
@@ -132,13 +133,13 @@ def playback_chat_session_to_json(node: NarrativeNode) -> dict[str, str] | None:
         return None
 
     row: dict[str, str] = {}
-    as_kb_id = params.get("as_kb_id")
-    if isinstance(as_kb_id, str) and as_kb_id.strip():
-        row["ai_label"] = titlecase_kb_key(as_kb_id)
+    voice_kb_id = params.get(VOICE_KB_ID)
+    if isinstance(voice_kb_id, str) and voice_kb_id.strip():
+        row["ai_label"] = titlecase_kb_key(voice_kb_id)
 
-    with_kb_id = params.get("with_kb_id")
-    if isinstance(with_kb_id, str) and with_kb_id.strip():
-        row["human_label"] = titlecase_kb_key(with_kb_id)
+    player_kb_id = params.get(PLAYER_KB_ID)
+    if isinstance(player_kb_id, str) and player_kb_id.strip():
+        row["human_label"] = titlecase_kb_key(player_kb_id)
 
     return row
 

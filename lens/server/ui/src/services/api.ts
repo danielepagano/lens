@@ -383,8 +383,8 @@ export type NarrativeKind = 'default' | 'companion_chat'
 
 export interface SetActiveNarrativeOptions {
   narrativeKind?: NarrativeKind
-  companionAsKbId?: string
-  companionWithKbId?: string
+  companionVoiceKbId?: string
+  companionPlayerKbId?: string
 }
 
 export const setActiveNarrative = withStats(
@@ -397,8 +397,8 @@ export const setActiveNarrative = withStats(
       ...(options?.narrativeKind === 'companion_chat'
         ? {
             narrative_kind: 'companion_chat',
-            companion_as_kb_id: options.companionAsKbId ?? '',
-            companion_with_kb_id: options.companionWithKbId ?? '',
+            companion_voice_kb_id: options.companionVoiceKbId ?? '',
+            companion_player_kb_id: options.companionPlayerKbId ?? '',
           }
         : { narrative_kind: 'default' as const }),
     }) as Promise<{ active: string; companion_bootstrap?: string }>
@@ -962,8 +962,8 @@ export const runAdvance = (
 
 export interface ChatParams {
   prompt?: string
-  as_kb_id?: string
-  with_kb_id?: string
+  voice_kb_id?: string
+  player_kb_id?: string
   narrate?: boolean
   wait?: boolean
   pins?: string[]

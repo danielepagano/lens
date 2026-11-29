@@ -35,6 +35,8 @@ export interface CliPayload {
   default?: string            // if set, pre-fill the selection with a value
   exclude?: string[]          // kb-id values to exclude from suggestions (e.g. auto-pinned modules)
   availability?: CliOptionAvailability
+  /** Deprecated spelling kept for parity with the CLI: accepted, never suggested. Value says what to use instead. */
+  deprecated?: string
 }
 
 // ---- Operator slugs ----

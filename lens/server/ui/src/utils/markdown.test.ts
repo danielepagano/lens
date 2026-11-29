@@ -1096,14 +1096,27 @@ Line 5`
 
 describe('annotation divider pills (chat)', () => {
   it('parses chat params with kb_pin list (ignores kb_pin lines)', () => {
-    const block = `    as_kb_id: person.amy
+    const block = `    voice_kb_id: person.amy
     kb_pin:
     - person.carlos
     prompt: cute morning banter
-    with_kb_id: person.carlos`
+    player_kb_id: person.carlos`
     const p = parseChatDividerParams(block)
-    expect(p.asKbId).toBe('person.amy')
-    expect(p.withKbId).toBe('person.carlos')
+    expect(p.voiceKbId).toBe('person.amy')
+    expect(p.playerKbId).toBe('person.carlos')
+  })
+
+  it('reads legacy as_kb_id / with_kb_id with their old meaning (#198)', () => {
+    const p = parseChatDividerParams(`    as_kb_id: person.amy
+    with_kb_id: person.carlos`)
+    expect(p).toEqual({ voiceKbId: 'person.amy', playerKbId: 'person.carlos' })
+  })
+
+  it('canonical key wins over a legacy key in the same block', () => {
+    const p = parseChatDividerParams(`    voice_kb_id: person.new
+    as_kb_id: person.old
+    with_kb_id: person.carlos`)
+    expect(p).toEqual({ voiceKbId: 'person.new', playerKbId: 'person.carlos' })
   })
 
   it('buildAnnotationDividerLabelHtml keeps toLabel before chat pill', () => {

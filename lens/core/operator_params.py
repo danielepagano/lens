@@ -3,12 +3,17 @@
 Front matter and TOML use a ``params`` tree: ``params.global`` and
 ``params.<operator_slug>`` (e.g. ``params.chat``). Keys and values must match
 the same canonical names the operators use in annotations and ``extra_params``
-(``llm_id``, ``reasoning``, ``as_kb_id``, …). Adapters (CLI flags, HTTP DTOs)
+(``llm_id``, ``reasoning``, ``voice_kb_id``, …). Adapters (CLI flags, HTTP DTOs)
 may use different labels but must translate before calling into this module.
 
-The only operator-specific rule here is chat session identity: when continuing
-an open chat session without explicit ``as_kb_id`` / ``with_kb_id`` in the
-invocation, pinned character ids are not applied so annotation state wins.
+Chat has two operator-specific rules here:
+
+* Legacy role keys (``as_kb_id`` / ``with_kb_id``) are renamed to their
+  canonical names per layer, *before* the merge, so inheritance resolves by
+  depth rather than by key spelling (see :mod:`lens.core.chat_roles`).
+* Session identity: when continuing an open chat session without explicit
+  ``voice_kb_id`` / ``player_kb_id`` in the invocation, pinned character ids are
+  not applied so annotation state wins.
 """
 
 from __future__ import annotations
@@ -18,6 +23,11 @@ import tomllib
 from pathlib import Path
 from typing import Any, cast
 
+from lens.core.chat_roles import (
+    PLAYER_KB_ID,
+    VOICE_KB_ID,
+    canonicalize_chat_role_keys,
+)
 from lens.core.context import ancestor_chain
 from lens.core.narrative import NarrativeNode
 from lens.core.project import ProjectSession
@@ -25,6 +35,24 @@ from lens.core.project import ProjectSession
 logger = logging.getLogger(__name__)
 
 _GLOBAL_SCOPE = "global"
+_CHAT_SLUG = "chat"
+
+
+def _layer_bucket(raw_params: dict[str, Any], scope: str, slug: str) -> dict[str, Any] | None:
+    """One scope bucket of one params layer, with chat role keys canonical where chat reads them.
+
+    That is the ``chat`` bucket and the ``global`` bucket, whatever *slug* is being
+    merged: the legacy role keys never meant anything but chat roles, so a global
+    ``as_kb_id`` reports as ``global:voice_kb_id`` in stats for every slug. Other
+    operators' own buckets (e.g. ``params.play``) are never renamed.
+    """
+    bucket = raw_params.get(scope)
+    if not isinstance(bucket, dict):
+        return None
+    b = cast(dict[str, Any], bucket)
+    if scope == _GLOBAL_SCOPE or (scope == slug == _CHAT_SLUG):
+        return canonicalize_chat_role_keys(b)
+    return b
 
 
 def discover_param_operator_slugs(
@@ -53,14 +81,12 @@ def _apply_layer_provenance(
     if not isinstance(raw_params, dict):
         return
     p = cast(dict[str, Any], raw_params)
-    g = p.get(_GLOBAL_SCOPE)
-    if isinstance(g, dict):
-        gd = cast(dict[str, Any], g)
+    gd = _layer_bucket(p, _GLOBAL_SCOPE, slug)
+    if gd is not None:
         for k, v in gd.items():
             merged[str(k)] = (_GLOBAL_SCOPE, v)
-    op = p.get(slug)
-    if isinstance(op, dict):
-        od = cast(dict[str, Any], op)
+    od = _layer_bucket(p, slug, slug)
+    if od is not None:
         for k, v in od.items():
             merged[str(k)] = (slug, v)
 
@@ -156,14 +182,12 @@ def _merge_one_node_params(
     if not isinstance(raw_params, dict):
         return
     p = cast(dict[str, Any], raw_params)
-    g = p.get("global")
-    if isinstance(g, dict):
-        gd = cast(dict[str, Any], g)
+    gd = _layer_bucket(p, _GLOBAL_SCOPE, slug)
+    if gd is not None:
         for k, v in gd.items():
             into[str(k)] = v
-    op = p.get(slug)
-    if isinstance(op, dict):
-        od = cast(dict[str, Any], op)
+    od = _layer_bucket(p, slug, slug)
+    if od is not None:
         for k, v in od.items():
             into[str(k)] = v
 
@@ -221,10 +245,10 @@ def _maybe_strip_chat_session_identity(
     if ChatOperator.find_active_session(narrative)[0] is None:
         return
     ep = caller_extra or {}
-    if not ep.get("as_kb_id"):
-        pinned.pop("as_kb_id", None)
-    if not ep.get("with_kb_id"):
-        pinned.pop("with_kb_id", None)
+    if not ep.get(VOICE_KB_ID):
+        pinned.pop(VOICE_KB_ID, None)
+    if not ep.get(PLAYER_KB_ID):
+        pinned.pop(PLAYER_KB_ID, None)
 
 
 def apply_pinned_invocation(
@@ -246,6 +270,8 @@ def apply_pinned_invocation(
     raw = collect_merged_raw(project_root, focus_node, slug)
     pinned = normalize_pinned_values(raw)
     caller_extra = dict(extra_params) if extra_params else {}
+    if slug == _CHAT_SLUG:
+        caller_extra = canonicalize_chat_role_keys(caller_extra)
     _maybe_strip_chat_session_identity(slug, narrative, caller_extra, pinned)
 
     eff_llm = llm_id if llm_id is not None else pinned.get("llm_id")
@@ -290,4 +316,4 @@ def chat_invocation_uses_session(
         return True
     if not extra_params:
         return False
-    return extra_params.get("with_kb_id") is not None
+    return extra_params.get(PLAYER_KB_ID) is not None

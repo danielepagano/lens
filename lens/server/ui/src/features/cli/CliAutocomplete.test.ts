@@ -4,7 +4,7 @@ import { parseCliInput, type ParseState } from '../../commands/parser'
 import type { ImageBackendStats, Stats } from '../../services/api'
 import { mediaModule } from '../../commands/media'
 import { narrativeModule } from '../../commands/narrative'
-import { operatorModule } from '../../commands/operators'
+import { chatRoleOption, operatorModule } from '../../commands/operators'
 import {
   canonicalParamKeyForCliFlag,
   pinnedParamKeyVariantsForCliFlag,
@@ -403,8 +403,14 @@ describe('pinned param styling helpers', () => {
 
   it('maps flags to canonical pinned keys', () => {
     expect(canonicalParamKeyForCliFlag('write', 'llm')).toBe('llm_id')
-    expect(canonicalParamKeyForCliFlag('chat', 'as')).toBe('as_kb_id')
+    expect(canonicalParamKeyForCliFlag('chat', 'voice')).toBe('voice_kb_id')
+    expect(canonicalParamKeyForCliFlag('chat', 'player')).toBe('player_kb_id')
+    // Deprecated chat spellings keep their meaning (#198); play's --as is untouched.
+    expect(canonicalParamKeyForCliFlag('chat', 'as')).toBe('voice_kb_id')
+    expect(canonicalParamKeyForCliFlag('chat', 'with')).toBe('player_kb_id')
     expect(canonicalParamKeyForCliFlag('play', 'as')).toBe('as_pc')
+    expect(canonicalParamKeyForCliFlag('play', 'voice')).toBeUndefined()
+    expect(canonicalParamKeyForCliFlag('write', 'with')).toBeUndefined()
     expect(canonicalParamKeyForCliFlag('advance', 'days')).toBe('increment')
   })
 
@@ -451,8 +457,11 @@ describe('pin-param slug suggestions', () => {
     const values = getSuggestions(state, pinParamDef, cliSources()).map((s) => s.value)
     expect(values).toContain('llm_id')
     expect(values).not.toContain('llm')
-    expect(values).toContain('as_kb_id')
-    expect(values).toContain('with_kb_id')
+    expect(values).toContain('voice_kb_id')
+    expect(values).toContain('player_kb_id')
+    expect(values).not.toContain('as_kb_id')
+    expect(values).not.toContain('with_kb_id')
+    expect(values).toContain('as_pc')
   })
 
   it('filters param key suggestions by prefix', () => {
@@ -557,6 +566,73 @@ describe('optionShouldSuggest / availability', () => {
     const sugs = getSuggestions(st, chatDef, sources)
     const flags = sugs.filter((s) => s.kind === 'flag').map((s) => s.value)
     expect(flags).not.toContain('--slug')
+  })
+
+  it('chat: suggests --voice / --player, never the deprecated --as / --with', () => {
+    const sources: DataSources = {
+      kbTypes: [],
+      kbKeyCache: new Map(),
+      fetchKbKeys: () => {},
+      nodeTree: null,
+      fetchNodeTree: () => {},
+      stats: baseStats(),
+      mountDirCache: new Map(),
+      fetchMountDir: () => {},
+      viewingAtProjectCursor: true,
+    }
+    const st: ParseState = {
+      phase: 'idle',
+      currentToken: '',
+      completedPositional: {},
+      completedOptions: {},
+      canOfferOptions: true,
+    }
+    const flags = getSuggestions(st, chatDef, sources)
+      .filter((s) => s.kind === 'flag')
+      .map((s) => s.value)
+    expect(flags).toContain('--voice')
+    expect(flags).toContain('--player')
+    expect(flags).not.toContain('--as')
+    expect(flags).not.toContain('--with')
+  })
+
+  it('chat: deprecated --as / --with still parse (parity with the CLI)', () => {
+    const st = parseCliInput('/chat --as npc.bob --with pc.amy hello', chatDef)
+    expect(st.completedOptions['as']).toBe('npc.bob')
+    expect(st.completedOptions['with']).toBe('pc.amy')
+  })
+
+  it('chat: chatRoleOption maps the deprecated spelling and rejects both', () => {
+    expect(chatRoleOption({ voice: 'npc.a' }, 'voice', 'as')).toBe('npc.a')
+    expect(chatRoleOption({ as: 'npc.a' }, 'voice', 'as')).toBe('npc.a')
+    expect(chatRoleOption({ with: 'pc.b' }, 'player', 'with')).toBe('pc.b')
+    expect(chatRoleOption({}, 'player', 'with')).toBeUndefined()
+    expect(() => chatRoleOption({ as: 'npc.a', voice: 'npc.b' }, 'voice', 'as')).toThrow(/pass only --voice/)
+  })
+
+  it('play: --as is still suggested (play owns --as)', () => {
+    const sources: DataSources = {
+      kbTypes: [],
+      kbKeyCache: new Map(),
+      fetchKbKeys: () => {},
+      nodeTree: null,
+      fetchNodeTree: () => {},
+      stats: baseStats(),
+      mountDirCache: new Map(),
+      fetchMountDir: () => {},
+      viewingAtProjectCursor: true,
+    }
+    const st: ParseState = {
+      phase: 'idle',
+      currentToken: '',
+      completedPositional: {},
+      completedOptions: {},
+      canOfferOptions: true,
+    }
+    const flags = getSuggestions(st, playDef, sources)
+      .filter((s) => s.kind === 'flag')
+      .map((s) => s.value)
+    expect(flags).toContain('--as')
   })
 
   it('getSuggestions: prompt slot still hides --end when not in play session', () => {

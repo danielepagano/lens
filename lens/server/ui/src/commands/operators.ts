@@ -17,6 +17,7 @@ import type {
   CommandDefinition,
   CommandHandler,
   CommandModule,
+  ParsedArgs,
 } from './common'
 import { normalizeAddress, addressToNavAddress, normalizePromptNodeSliceMentions, moduleKeys } from './common'
 import { currentProject } from '../stores/project'
@@ -235,9 +236,9 @@ const commands: CommandDefinition[] = [
     cursorTargeting: 'always',
     positional: [{ name: 'prompt', valueType: 'prompt', hint: 'dialog or stage directions' }],
     options: [
-      { name: 'as', valueType: 'kb-id', hint: 'character the AI voices (e.g. npc.bob)' },
+      { name: 'voice', valueType: 'kb-id', hint: 'character the AI voices (e.g. npc.bob)' },
       {
-        name: 'with',
+        name: 'player',
         valueType: 'kb-id',
         hint: 'character you play; opens a back-and-forth session',
         availability: {
@@ -246,6 +247,9 @@ const commands: CommandDefinition[] = [
           skipWhenPromptOrStringSlot: true,
         },
       },
+      // Deprecated spellings (#198): still accepted with their old meaning, never suggested.
+      { name: 'as', valueType: 'kb-id', hint: 'deprecated: use --voice', deprecated: 'use --voice' },
+      { name: 'with', valueType: 'kb-id', hint: 'deprecated: use --player', deprecated: 'use --player' },
       { name: 'pin', valueType: 'kb-id', repeatable: true, hint: 'KB ID to pin' },
       { name: 'unpin', valueType: 'kb-id', repeatable: true, hint: 'KB ID to unpin' },
       { name: 'mention', valueType: 'kb-id', repeatable: true, hint: 'KB ID to mention (one AI turn)' },
@@ -533,6 +537,24 @@ const commands: CommandDefinition[] = [
 function triggerFor(operator: string, ctx: CommandContext): string | undefined {
   const slug = ctx.trigger?.trim()
   return slug && slug.startsWith(`${operator}-`) ? slug : undefined
+}
+
+/**
+ * One chat role from its flag or its deprecated spelling (`--as` → `--voice`,
+ * `--with` → `--player`), same meaning and same both-given error as the CLI.
+ */
+export function chatRoleOption(
+  options: ParsedArgs['options'],
+  flag: string,
+  legacyFlag: string,
+): string | undefined {
+  const value = (options[flag] as string | undefined) || undefined
+  const legacy = (options[legacyFlag] as string | undefined) || undefined
+  if (legacy === undefined) return value
+  if (value !== undefined) {
+    throw new Error(`--${legacyFlag} is the deprecated spelling of --${flag}; pass only --${flag}`)
+  }
+  return legacy
 }
 
 const handler: CommandHandler = async (
@@ -830,11 +852,11 @@ const handler: CommandHandler = async (
       )
     } else if (command === 'chat') {
       const endChat = ctx.args.options['end'] === true
-      const asKbId = (ctx.args.options['as'] as string | undefined) || undefined
-      const withKbId = (ctx.args.options['with'] as string | undefined) || undefined
+      const voiceKbId = chatRoleOption(ctx.args.options, 'voice', 'as')
+      const playerKbId = chatRoleOption(ctx.args.options, 'player', 'with')
       const chatPromptPresent = prompt !== undefined && String(prompt).trim() !== ''
-      if (!endChat && !retry && !asKbId && !chatPromptPresent) {
-        throw new Error('Chat requires a prompt, --as, --end, or --retry')
+      if (!endChat && !retry && !voiceKbId && !chatPromptPresent) {
+        throw new Error('Chat requires a prompt, --voice, --end, or --retry')
       }
       const chatSlug = (!endChat && !retry)
         ? ((ctx.args.options['slug'] as string | undefined) || undefined)
@@ -844,8 +866,8 @@ const handler: CommandHandler = async (
       result = await runChat(
         {
           prompt,
-          as_kb_id: asKbId,
-          with_kb_id: withKbId,
+          voice_kb_id: voiceKbId,
+          player_kb_id: playerKbId,
           ...(narrateChat ? { narrate: true } : {}),
           ...(waitChat ? { wait: true } : {}),
           pins,

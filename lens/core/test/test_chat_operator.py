@@ -80,11 +80,11 @@ def _text_after_first_chat_close(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# One-shot inline mode (no --with)
+# One-shot inline mode (no --player)
 # ---------------------------------------------------------------------------
 
 class TestChatOneShot(unittest.TestCase):
-    """Tests for one-shot inline mode: no --with, AI responds in current node."""
+    """Tests for one-shot inline mode: no --player, AI responds in current node."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -121,7 +121,7 @@ class TestChatOneShot(unittest.TestCase):
                     retry=False,
                     on_token=None,
                     cancel_event=None,
-                    extra_params={"as_kb_id": "npc.bob"},
+                    extra_params={"voice_kb_id": "npc.bob"},
                 )
             )
         text = self._narrative_md()
@@ -147,14 +147,14 @@ class TestChatOneShot(unittest.TestCase):
                     retry=False,
                     on_token=None,
                     cancel_event=None,
-                    extra_params={"as_kb_id": "npc.bob"},
+                    extra_params={"voice_kb_id": "npc.bob"},
                 )
             )
         chat_children = [k for k in self.narrative.child_keys() if k.startswith("chat")]
         self.assertEqual(chat_children, [], "one-shot must not create a sub-node")
 
     def test_oneshot_stores_as_kb_id_in_annotation(self) -> None:
-        """One-shot stores as_kb_id in the inline annotation params."""
+        """One-shot stores voice_kb_id in the inline annotation params."""
         with patch(
             "lens.core.operator.run_llm",
             mock_run_llm(_mock_generate),
@@ -171,11 +171,11 @@ class TestChatOneShot(unittest.TestCase):
                     retry=False,
                     on_token=None,
                     cancel_event=None,
-                    extra_params={"as_kb_id": "npc.bob"},
+                    extra_params={"voice_kb_id": "npc.bob"},
                 )
             )
         text = self._narrative_md()
-        self.assertIn("as_kb_id: npc.bob", text)
+        self.assertIn("voice_kb_id: npc.bob", text)
 
     def test_oneshot_stage_directions_in_annotation(self) -> None:
         """Stage directions are stored in the inline annotation params."""
@@ -195,7 +195,7 @@ class TestChatOneShot(unittest.TestCase):
                     retry=False,
                     on_token=None,
                     cancel_event=None,
-                    extra_params={"as_kb_id": "npc.bob"},
+                    extra_params={"voice_kb_id": "npc.bob"},
                 )
             )
         text = self._narrative_md()
@@ -210,7 +210,7 @@ class TestChatOneShot(unittest.TestCase):
         )
 
     def test_oneshot_requires_as_kb_id(self) -> None:
-        """One-shot raises OperatorError when --as is not provided."""
+        """One-shot raises OperatorError when --voice is not provided."""
         with self.assertRaises(OperatorError):
             asyncio.run(
                 ChatOperator.run_inline(
@@ -303,7 +303,7 @@ class TestChatOneShotInPlayContext(unittest.TestCase):
                     retry=False,
                     on_token=None,
                     cancel_event=None,
-                    extra_params={"as_kb_id": "npc.bob"},
+                    extra_params={"voice_kb_id": "npc.bob"},
                     _cursor_override=self._play_child,
                 )
             )
@@ -330,7 +330,7 @@ class TestChatOneShotInPlayContext(unittest.TestCase):
                     retry=False,
                     on_token=None,
                     cancel_event=None,
-                    extra_params={"as_kb_id": "npc.bob"},
+                    extra_params={"voice_kb_id": "npc.bob"},
                     _cursor_override=self._play_child,
                 )
             )
@@ -346,11 +346,11 @@ class TestChatOneShotInPlayContext(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Session mode (with --with)
+# Session mode (with --player)
 # ---------------------------------------------------------------------------
 
 class TestChatSession(unittest.TestCase):
-    """Tests for session mode: --with triggers sub-node creation."""
+    """Tests for session mode: --player triggers sub-node creation."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -381,7 +381,7 @@ class TestChatSession(unittest.TestCase):
         return self.narrative.child_node(keys[0])
 
     # ------------------------------------------------------------------
-    # Fresh session creation (requires --with)
+    # Fresh session creation (requires --player)
     # ------------------------------------------------------------------
 
     def test_at_mentions_in_a_with_turn_are_recorded(self) -> None:
@@ -403,7 +403,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
             asyncio.run(
@@ -414,7 +414,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
 
@@ -439,7 +439,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
             asyncio.run(
@@ -452,7 +452,7 @@ class TestChatSession(unittest.TestCase):
                     unpins=[],
                     mentions=["npc.waiter"],
                     includes=["pc.amy"],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
 
@@ -462,7 +462,7 @@ class TestChatSession(unittest.TestCase):
         self.assertIn("[include: pc.amy]: #", text)
 
     def test_session_slug_includes_character_keys(self) -> None:
-        """Session ID includes the --as and --with character keys."""
+        """Session ID includes the --voice and --player character keys."""
         with patch(
             "lens.core.operators.chat.run_llm",
             mock_run_llm(_mock_generate),
@@ -475,7 +475,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         keys = [k for k in self.narrative.child_keys() if k.startswith("chat")]
@@ -484,7 +484,7 @@ class TestChatSession(unittest.TestCase):
         self.assertIn("amy", keys[0])
 
     def test_session_creates_subnode(self) -> None:
-        """Starting a session with --with creates a chat sub-node."""
+        """Starting a session with --player creates a chat sub-node."""
         with patch(
             "lens.core.operators.chat.run_llm",
             mock_run_llm(_mock_generate),
@@ -497,14 +497,14 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         keys = [k for k in self.narrative.child_keys() if k.startswith("chat")]
         self.assertEqual(len(keys), 1)
 
     def test_session_does_not_kb_pin_with_counterpart(self) -> None:
-        """--with is crawl context only; counterpart is not duplicated in kb_pin."""
+        """--player is crawl context only; counterpart is not duplicated in kb_pin."""
         with patch(
             "lens.core.operators.chat.run_llm",
             mock_run_llm(_mock_generate),
@@ -517,7 +517,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         text = self._chat_child_md()
@@ -538,7 +538,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=["pc.amy"],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         text = self._chat_child_md()
@@ -558,7 +558,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         text = self._chat_child_md()
@@ -566,7 +566,7 @@ class TestChatSession(unittest.TestCase):
         self.assertIn("[/chat]: #", text)
 
     def test_session_params_in_parent_annotation(self) -> None:
-        """as_kb_id and with_kb_id are stored in the PARENT node's session annotation."""
+        """voice_kb_id and player_kb_id are stored in the PARENT node's session annotation."""
         with patch(
             "lens.core.operators.chat.run_llm",
             mock_run_llm(_mock_generate),
@@ -579,12 +579,12 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         parent_text = self._narrative_md()
-        self.assertIn("as_kb_id: npc.bob", parent_text)
-        self.assertIn("with_kb_id: pc.amy", parent_text)
+        self.assertIn("voice_kb_id: npc.bob", parent_text)
+        self.assertIn("player_kb_id: pc.amy", parent_text)
 
     def test_session_with_stage_directions_in_parent(self) -> None:
         """Stage directions given at session start appear in the parent annotation."""
@@ -600,7 +600,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         parent_text = self._narrative_md()
@@ -620,7 +620,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         text = self._chat_child_md()
@@ -652,7 +652,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         text = self._chat_child_md()
@@ -660,7 +660,7 @@ class TestChatSession(unittest.TestCase):
         self.assertLess(text.find("Line two."), text.find("[Bob]"))
 
     def test_session_requires_as(self) -> None:
-        """Starting a session without --as raises ValidationError."""
+        """Starting a session without --voice raises ValidationError."""
         with self.assertRaises(ValidationError):
             asyncio.run(
                 ChatOperator.run_session(
@@ -670,7 +670,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"with_kb_id": "pc.amy"},
+                    extra_params={"player_kb_id": "pc.amy"},
                 )
             )
 
@@ -688,7 +688,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         # Everything should be unstaged (pending) — no intermediate stage_all.
@@ -710,7 +710,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         Storage(self.root).rollback()
@@ -733,7 +733,7 @@ class TestChatSession(unittest.TestCase):
                     pins=[],
                     unpins=[],
                     slug="monday",
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         self.assertEqual(
@@ -756,7 +756,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         # All still unstaged — retry must not raise and must produce fresh content.
@@ -800,14 +800,14 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         # Stage after first turn so continuation sees a clean working tree.
         Storage(self.root).stage_all()
 
     def test_session_continuation_appends_with_line(self) -> None:
-        """Sending a message inside a session appends it as the --with character."""
+        """Sending a message inside a session appends it as the --player character."""
         self._start_session()
         KnowledgeStore.clear_registry()
         MediaService.clear_registry()
@@ -824,7 +824,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         text = self._chat_child_md()
@@ -845,8 +845,8 @@ class TestChatSession(unittest.TestCase):
                 pins=[],
                 unpins=[],
                 extra_params={
-                    "as_kb_id": "npc.bob",
-                    "with_kb_id": "pc.amy",
+                    "voice_kb_id": "npc.bob",
+                    "player_kb_id": "pc.amy",
                     "narrate": True,
                     "wait": True,
                 },
@@ -875,8 +875,8 @@ class TestChatSession(unittest.TestCase):
                 pins=[],
                 unpins=[],
                 extra_params={
-                    "as_kb_id": "npc.bob",
-                    "with_kb_id": "pc.amy",
+                    "voice_kb_id": "npc.bob",
+                    "player_kb_id": "pc.amy",
                     "narrate": True,
                     "wait": True,
                 },
@@ -891,8 +891,8 @@ class TestChatSession(unittest.TestCase):
                 pins=[],
                 unpins=[],
                 extra_params={
-                    "as_kb_id": "npc.bob",
-                    "with_kb_id": "pc.amy",
+                    "voice_kb_id": "npc.bob",
+                    "player_kb_id": "pc.amy",
                     "wait": True,
                 },
             )
@@ -920,8 +920,8 @@ class TestChatSession(unittest.TestCase):
                 pins=[],
                 unpins=[],
                 extra_params={
-                    "as_kb_id": "npc.bob",
-                    "with_kb_id": "pc.amy",
+                    "voice_kb_id": "npc.bob",
+                    "player_kb_id": "pc.amy",
                     "wait": True,
                 },
             )
@@ -935,8 +935,8 @@ class TestChatSession(unittest.TestCase):
                 pins=[],
                 unpins=[],
                 extra_params={
-                    "as_kb_id": "npc.bob",
-                    "with_kb_id": "pc.amy",
+                    "voice_kb_id": "npc.bob",
+                    "player_kb_id": "pc.amy",
                     "narrate": True,
                     "wait": True,
                 },
@@ -951,8 +951,8 @@ class TestChatSession(unittest.TestCase):
                 pins=[],
                 unpins=[],
                 extra_params={
-                    "as_kb_id": "npc.bob",
-                    "with_kb_id": "pc.amy",
+                    "voice_kb_id": "npc.bob",
+                    "player_kb_id": "pc.amy",
                     "wait": True,
                 },
             )
@@ -987,8 +987,8 @@ class TestChatSession(unittest.TestCase):
                     pins=[],
                     unpins=[],
                     extra_params={
-                        "as_kb_id": "npc.bob",
-                        "with_kb_id": "pc.amy",
+                        "voice_kb_id": "npc.bob",
+                        "player_kb_id": "pc.amy",
                         "narrate": True,
                     },
                 )
@@ -997,7 +997,7 @@ class TestChatSession(unittest.TestCase):
         self.assertNotIn("narrate:", text)
         tail = _text_after_first_chat_close(text)
         self.assertIn("> The torch flickers.", tail)
-        self.assertIn("as_kb_id: npc.bob", tail)
+        self.assertIn("voice_kb_id: npc.bob", tail)
         self.assertIn("> [Bob] Aye, what can I get for ye?", tail)
         self.assertIn("[/chat]: #", tail)
 
@@ -1019,7 +1019,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         text = self._chat_child_md()
@@ -1044,7 +1044,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         storage = Storage(self.root)
@@ -1078,7 +1078,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         mid = self._chat_child_md()
@@ -1098,7 +1098,7 @@ class TestChatSession(unittest.TestCase):
                     pins=[],
                     unpins=[],
                     retry=True,
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         final = self._chat_child_md()
@@ -1107,7 +1107,7 @@ class TestChatSession(unittest.TestCase):
         self.assertNotIn("turn-1", final)
 
     def test_session_continuation_derives_params_from_parent(self) -> None:
-        """Omitting --as in continuation derives it from the parent annotation."""
+        """Omitting --voice in continuation derives it from the parent annotation."""
         self._start_session()
         KnowledgeStore.clear_registry()
         MediaService.clear_registry()
@@ -1124,7 +1124,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={},  # no --as specified
+                    extra_params={},  # no --voice specified
                 )
             )
         text = self._chat_child_md()
@@ -1132,7 +1132,7 @@ class TestChatSession(unittest.TestCase):
         self.assertGreaterEqual(text.count("[/chat]: #"), 2)
 
     def test_session_butt_in_override(self) -> None:
-        """Passing a different --as in continuation overrides the derived character."""
+        """Passing a different --voice in continuation overrides the derived character."""
         self._start_session()
         KnowledgeStore.clear_registry()
         MediaService.clear_registry()
@@ -1155,7 +1155,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=[],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.waiter"},
+                    extra_params={"voice_kb_id": "npc.waiter"},
                 )
             )
         text = self._chat_child_md()
@@ -1177,8 +1177,8 @@ class TestChatSession(unittest.TestCase):
         self._start_session()
         child_node = self._chat_child_node()
         derived = ChatOperator._derive_session_params(child_node)  # type: ignore[reportPrivateUsage]
-        self.assertEqual(derived.get("as_kb_id"), "npc.bob")
-        self.assertEqual(derived.get("with_kb_id"), "pc.amy")
+        self.assertEqual(derived.get("voice_kb_id"), "npc.bob")
+        self.assertEqual(derived.get("player_kb_id"), "pc.amy")
 
     # ------------------------------------------------------------------
     # Session end
@@ -1241,7 +1241,7 @@ class TestChatSession(unittest.TestCase):
                     module_ids=None,
                     pins=["lore.alice"],
                     unpins=[],
-                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                    extra_params={"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"},
                 )
             )
         Storage(self.root).stage_all()
@@ -1279,3 +1279,130 @@ class TestChatSession(unittest.TestCase):
         self.assertIn("lore.alice", captured["pinned_ids"])
         self.assertIn("npc.bob", captured["pinned_ids"])
         self.assertIn("pc.amy", captured["pinned_ids"])
+
+
+# ---------------------------------------------------------------------------
+# Legacy role keys (#198): as_kb_id / with_kb_id keep their meaning
+# ---------------------------------------------------------------------------
+
+
+class TestChatLegacyRoleKeys(unittest.TestCase):
+    """Files written before #198 keep working; new writes use the new keys."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        tmp = Path(self._tmp.name)
+        _init_repo(tmp)
+        self.root, self.narrative = _make_chat_project(tmp)
+        self.session = ProjectSession(git_root=self.root, project_root=self.root)
+        KnowledgeStore.clear_registry()
+        MediaService.clear_registry()
+
+    def tearDown(self) -> None:
+        KnowledgeStore.clear_registry()
+        MediaService.clear_registry()
+        self._tmp.cleanup()
+
+    def _write_open_session(self, role_lines: str) -> NarrativeNode:
+        slug = "chat-bob-amy"
+        self.narrative.md_path().write_text(
+            f"# test\n\n[chat:{slug}\n{role_lines}]: #\n", encoding="utf-8"
+        )
+        child_dir = self.narrative.narrative_root / slug
+        child_dir.mkdir()
+        (child_dir / "_node.md").write_text(
+            "[chat]: #\n\n> [Bob] Evening.\n\n[/chat]: #\n", encoding="utf-8"
+        )
+        subprocess.run(["git", "add", "-A"], cwd=self.root, capture_output=True, check=True)
+        subprocess.run(
+            ["git", "commit", "-m", "session"], cwd=self.root, capture_output=True, check=True
+        )
+        return self.narrative.child_node(slug)
+
+    def _continue(self, prompt: str) -> list[dict[str, str]]:
+        captured: list[dict[str, str]] = []
+
+        async def _gen(messages: list[dict[str, str]], *_a: Any, **_k: Any) -> str:
+            captured.extend(messages)
+            return "> [Bob] Aye, what can I get for ye?\n"
+
+        with patch("lens.core.operators.chat.run_llm", mock_run_llm(_gen)):
+            asyncio.run(
+                ChatOperator.run_session(
+                    session=self.session,
+                    narrative=self.narrative,
+                    prompt=prompt,
+                    module_ids=None,
+                    pins=[],
+                    unpins=[],
+                    extra_params={},
+                )
+            )
+        return captured
+
+    def _assert_continued_as_bob_with_amy(self, child: NarrativeNode, messages: list[dict[str, str]]) -> None:
+        text = child.md_path().read_text(encoding="utf-8")
+        self.assertIn("> [Amy] A pint, please.", text)
+        self.assertEqual(text.count("[/chat]: #"), 2)
+        context = "\n".join(m["content"] for m in messages)
+        self.assertIn("gruff innkeeper", context)
+        self.assertIn("wandering bard", context)
+
+    def test_legacy_session_annotation_continues_with_same_roles(self) -> None:
+        child = self._write_open_session("  as_kb_id: npc.bob\n  with_kb_id: pc.amy\n")
+        messages = self._continue("A pint, please.")
+        self._assert_continued_as_bob_with_amy(child, messages)
+        # The legacy parent annotation is not rewritten.
+        parent = self.narrative.md_path().read_text(encoding="utf-8")
+        self.assertIn("as_kb_id: npc.bob", parent)
+        self.assertIn("with_kb_id: pc.amy", parent)
+
+    def test_new_session_annotation_continues_with_same_roles(self) -> None:
+        child = self._write_open_session("  voice_kb_id: npc.bob\n  player_kb_id: pc.amy\n")
+        messages = self._continue("A pint, please.")
+        self._assert_continued_as_bob_with_amy(child, messages)
+
+    def test_derive_session_params_reads_legacy_keys_as_canonical(self) -> None:
+        child = self._write_open_session("  as_kb_id: npc.bob\n  with_kb_id: pc.amy\n")
+        derived = ChatOperator._derive_session_params(child)  # type: ignore[reportPrivateUsage]
+        self.assertEqual(derived, {"voice_kb_id": "npc.bob", "player_kb_id": "pc.amy"})
+
+    def test_fresh_session_from_legacy_extra_params_writes_new_keys(self) -> None:
+        with patch("lens.core.operators.chat.run_llm", mock_run_llm(_mock_generate)):
+            asyncio.run(
+                ChatOperator.run_session(
+                    session=self.session,
+                    narrative=self.narrative,
+                    prompt=None,
+                    module_ids=None,
+                    pins=[],
+                    unpins=[],
+                    extra_params={"as_kb_id": "npc.bob", "with_kb_id": "pc.amy"},
+                )
+            )
+        parent = self.narrative.md_path().read_text(encoding="utf-8")
+        self.assertIn("voice_kb_id: npc.bob", parent)
+        self.assertIn("player_kb_id: pc.amy", parent)
+        self.assertNotIn("as_kb_id", parent)
+        self.assertNotIn("with_kb_id", parent)
+
+    def test_oneshot_from_legacy_extra_params_writes_new_key(self) -> None:
+        with patch("lens.core.operator.run_llm", mock_run_llm(_mock_generate)):
+            asyncio.run(
+                ChatOperator.run_inline(
+                    session=self.session,
+                    narrative=self.narrative,
+                    prompt=None,
+                    pins=[],
+                    unpins=[],
+                    llm_id=None,
+                    reasoning=None,
+                    retry=False,
+                    on_token=None,
+                    cancel_event=None,
+                    extra_params={"as_kb_id": "npc.bob"},
+                )
+            )
+        text = self.narrative.md_path().read_text(encoding="utf-8")
+        self.assertIn("voice_kb_id: npc.bob", text)
+        self.assertNotIn("as_kb_id", text)

@@ -9,6 +9,7 @@ from lens.core.commands.pin import (
     modality_config_set,
     modality_config_unset,
     param_set,
+    param_unset,
     validate_ids,
     validate_modality_id,
     validate_modality_key,
@@ -77,6 +78,55 @@ class TestVarParamCommandIntegration(unittest.TestCase):
             )
             text = node.md_path().read_text()
             self.assertIn("reasoning: true", text)
+
+
+class TestParamChatRoleKeys(unittest.TestCase):
+    """#198: chat role params are written under their canonical names."""
+
+    def test_legacy_key_is_written_canonical(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, node = make_pin_test_project(init_git_repo(Path(tmp)))
+            session = ProjectSession(root, root)
+            param_set(session, "chat", "as_kb_id", ["npc.bob"], None, None)
+            text = node.md_path().read_text()
+            self.assertIn("voice_kb_id: npc.bob", text)
+            self.assertNotIn("as_kb_id", text)
+
+    def test_canonical_set_drops_sibling_legacy_key(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, node = make_pin_test_project(init_git_repo(Path(tmp)))
+            session = ProjectSession(root, root)
+            from lens.core.pinning import set_param
+
+            set_param(node, "chat", "with_kb_id", "pc.old", session.new_storage())
+            param_set(session, "chat", "player_kb_id", ["pc.new"], None, None)
+            text = node.md_path().read_text()
+            self.assertIn("player_kb_id: pc.new", text)
+            self.assertNotIn("with_kb_id", text)
+
+    def test_unset_removes_both_spellings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, node = make_pin_test_project(init_git_repo(Path(tmp)))
+            session = ProjectSession(root, root)
+            from lens.core.pinning import set_param
+
+            storage = session.new_storage()
+            set_param(node, "chat", "as_kb_id", "npc.old", storage)
+            set_param(node, "chat", "voice_kb_id", "npc.new", storage)
+            param_unset(session, "chat", "voice_kb_id", None, None)
+            text = node.md_path().read_text()
+            self.assertNotIn("as_kb_id", text)
+            self.assertNotIn("voice_kb_id", text)
+
+    def test_other_scopes_are_written_as_given(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, node = make_pin_test_project(init_git_repo(Path(tmp)))
+            session = ProjectSession(root, root)
+            param_set(session, "play", "as_pc", ["alice"], None, None)
+            param_set(session, "play", "as_kb_id", ["odd"], None, None)
+            text = node.md_path().read_text()
+            self.assertIn("as_pc: alice", text)
+            self.assertIn("as_kb_id: odd", text)
 
 
 class TestModalityConfigValidation(unittest.TestCase):

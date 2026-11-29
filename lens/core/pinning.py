@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Callable, cast
 
@@ -176,8 +177,20 @@ def unset_var(node: NarrativeNode, key: str, storage: Storage) -> None:
     _mutate_front_matter(node, storage, _unset)
 
 
-def set_param(node: NarrativeNode, scope: str, key: str, value: Any, storage: Storage) -> None:
-    """Set ``params.<scope>[key]`` (scope is ``global`` or an operator slug)."""
+def set_param(
+    node: NarrativeNode,
+    scope: str,
+    key: str,
+    value: Any,
+    storage: Storage,
+    *,
+    drop_keys: Sequence[str] = (),
+) -> None:
+    """Set ``params.<scope>[key]`` (scope is ``global`` or an operator slug).
+
+    *drop_keys* are removed from the same bucket in the same write (other
+    spellings of *key*, so one node never holds two names for one param).
+    """
 
     def _set(d: dict[str, Any]) -> dict[str, Any]:
         out = dict(d)
@@ -195,6 +208,9 @@ def set_param(node: NarrativeNode, scope: str, key: str, value: Any, storage: St
         bucket: dict[str, Any] = (
             dict(cast(dict[str, Any], bucket_raw)) if isinstance(bucket_raw, dict) else {}
         )
+        for dk in drop_keys:
+            if dk != key:
+                bucket.pop(dk, None)
         bucket[key] = value
         params[scope] = bucket
         out["params"] = params

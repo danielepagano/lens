@@ -247,8 +247,8 @@ class TestCompanionNarrativeCreate:
                 json={
                     "narrative": "social",
                     "narrative_kind": "companion_chat",
-                    "companion_as_kb_id": "companion.mara",
-                    "companion_with_kb_id": "human.adam",
+                    "companion_voice_kb_id": "companion.mara",
+                    "companion_player_kb_id": "human.adam",
                 },
             )
             assert r.status_code == 200
@@ -263,6 +263,8 @@ class TestCompanionNarrativeCreate:
             assert "meta.companion" not in text
             assert "companion.mara" in text
             assert "human.adam" in text
+            assert "voice_kb_id: companion.mara" in text
+            assert "player_kb_id: human.adam" in text
             assert "# Mara & Adam" in text
             assert (tmp_path / "knowledge" / "companion" / "mara.md").is_file()
 
@@ -272,8 +274,8 @@ class TestCompanionNarrativeCreate:
             json={
                 "narrative": "solo",
                 "narrative_kind": "companion_chat",
-                "companion_as_kb_id": "companion.a",
-                "companion_with_kb_id": "human.b",
+                "companion_voice_kb_id": "companion.a",
+                "companion_player_kb_id": "human.b",
             },
         )
         assert r.status_code == 400

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, model_validator
 
 from lens.core.address import NarrativeAddress
+from lens.core.chat_roles import canonicalize_role_fields
 from lens.core.commands.pin import (
     modality_config_set,
     modality_config_unset,
@@ -155,24 +156,36 @@ def narrative_pin(
         return {"status": "error", "detail": str(e)}
 
 
+_LEGACY_COMPANION_ROLE_FIELDS = {
+    "companion_as_kb_id": "companion_voice_kb_id",
+    "companion_with_kb_id": "companion_player_kb_id",
+}
+
+
 class UseNarrativeRequest(BaseModel):
     narrative: str
     narrative_kind: Literal["default", "companion_chat"] = "default"
-    companion_as_kb_id: str | None = None
-    companion_with_kb_id: str | None = None
+    companion_voice_kb_id: str | None = None
+    companion_player_kb_id: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_role_fields(cls, data: Any) -> Any:
+        # Legacy ``companion_as_kb_id`` / ``companion_with_kb_id`` still accepted (#198).
+        return canonicalize_role_fields(data, _LEGACY_COMPANION_ROLE_FIELDS)
 
     @model_validator(mode="after")
     def _companion_pair(self) -> UseNarrativeRequest:
         if self.narrative_kind == "companion_chat":
-            ca = (self.companion_as_kb_id or "").strip()
-            cw = (self.companion_with_kb_id or "").strip()
+            ca = (self.companion_voice_kb_id or "").strip()
+            cw = (self.companion_player_kb_id or "").strip()
             if not ca or not cw:
                 raise ValueError(
-                    "companion_chat requires companion_as_kb_id (companion.*) "
-                    "and companion_with_kb_id (human.*)"
+                    "companion_chat requires companion_voice_kb_id (companion.*) "
+                    "and companion_player_kb_id (human.*)"
                 )
-        elif (self.companion_as_kb_id or "").strip() or (
-            self.companion_with_kb_id or ""
+        elif (self.companion_voice_kb_id or "").strip() or (
+            self.companion_player_kb_id or ""
         ).strip():
             raise ValueError(
                 "companion KB ids are only allowed when narrative_kind is companion_chat"
@@ -194,16 +207,16 @@ def set_active_narrative(
             status_code=422,
             detail=f"invalid slug '{slug}' (alphanumeric, underscores, hyphens only)",
         )
-    ca = body.companion_as_kb_id.strip() if body.companion_as_kb_id else None
-    cw = body.companion_with_kb_id.strip() if body.companion_with_kb_id else None
+    ca = body.companion_voice_kb_id.strip() if body.companion_voice_kb_id else None
+    cw = body.companion_player_kb_id.strip() if body.companion_player_kb_id else None
     try:
         hint = use_narrative_for_project(
             slug,
             session.project_root,
             session.git_root,
             narrative_kind=body.narrative_kind,
-            companion_as_kb_id=ca,
-            companion_with_kb_id=cw,
+            companion_voice_kb_id=ca,
+            companion_player_kb_id=cw,
         )
     except LensException as e:
         raise HTTPException(status_code=400, detail=str(e)) from e

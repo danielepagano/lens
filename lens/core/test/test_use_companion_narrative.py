@@ -71,8 +71,8 @@ class TestUseCompanionNarrative(unittest.TestCase):
                 root,
                 root,
                 narrative_kind="companion_chat",
-                companion_as_kb_id="companion.mara",
-                companion_with_kb_id="human.adam",
+                companion_voice_kb_id="companion.mara",
+                companion_player_kb_id="human.adam",
             )
             self.assertIsNotNone(hint)
             node = root / "narrative" / "c1" / "_node.md"
@@ -80,10 +80,10 @@ class TestUseCompanionNarrative(unittest.TestCase):
             self.assertIn("kb_pin:", text)
             self.assertIn("companion.mara+", text)
             self.assertIn("human.adam+", text)
-            self.assertIn("as_kb_id:", text)
-            self.assertIn("companion.mara", text)
-            self.assertIn("with_kb_id:", text)
-            self.assertIn("human.adam", text)
+            self.assertIn("voice_kb_id: companion.mara", text)
+            self.assertIn("player_kb_id: human.adam", text)
+            self.assertNotIn("as_kb_id", text)
+            self.assertNotIn("with_kb_id", text)
             self.assertIn("# Mara & Adam", text)
             self.assertTrue((root / "knowledge" / "companion" / "mara.md").is_file())
             self.assertTrue((root / "knowledge" / "human" / "adam.md").is_file())
@@ -99,11 +99,11 @@ class TestUseCompanionNarrative(unittest.TestCase):
                     root,
                     root,
                     narrative_kind="companion_chat",
-                    companion_as_kb_id="companion.mara",
-                    companion_with_kb_id="human.adam",
+                    companion_voice_kb_id="companion.mara",
+                    companion_player_kb_id="human.adam",
                 )
 
-    def test_rejects_non_companion_as_role(self) -> None:
+    def test_rejects_non_companion_voice_role(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _init_repo(root)
@@ -114,6 +114,6 @@ class TestUseCompanionNarrative(unittest.TestCase):
                     root,
                     root,
                     narrative_kind="companion_chat",
-                    companion_as_kb_id="person.mara",
-                    companion_with_kb_id="human.adam",
+                    companion_voice_kb_id="person.mara",
+                    companion_player_kb_id="human.adam",
                 )
