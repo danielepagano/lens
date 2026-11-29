@@ -291,13 +291,17 @@ function dividerTitleOnlyHtml(id: string): string {
 }
 
 export interface ParsedChatDividerParams {
-  asKbId?: string
-  withKbId?: string
+  voiceKbId?: string
+  playerKbId?: string
 }
 
-/** Parse chat annotation YAML lines between `[chat:id` and `]: #` (as_kb_id, with_kb_id). */
+/**
+ * Parse chat annotation YAML lines between `[chat:id` and `]: #` (voice_kb_id, player_kb_id).
+ * Legacy `as_kb_id` / `with_kb_id` keep their meaning; in one block the canonical key wins (#198).
+ */
 export function parseChatDividerParams(paramBlock: string): ParsedChatDividerParams {
   const out: ParsedChatDividerParams = {}
+  const legacy: ParsedChatDividerParams = {}
 
   for (const raw of paramBlock.split('\n')) {
     const t = raw.trim()
@@ -308,13 +312,19 @@ export function parseChatDividerParams(paramBlock: string): ParsedChatDividerPar
     const key = scalar[1]
     const val = scalar[2].trim()
 
-    if (key === 'as_kb_id') {
-      out.asKbId = val
+    if (key === 'voice_kb_id') {
+      out.voiceKbId = val
+    } else if (key === 'player_kb_id') {
+      out.playerKbId = val
+    } else if (key === 'as_kb_id') {
+      legacy.voiceKbId = val
     } else if (key === 'with_kb_id') {
-      out.withKbId = val
+      legacy.playerKbId = val
     }
   }
 
+  if (out.voiceKbId === undefined && legacy.voiceKbId !== undefined) out.voiceKbId = legacy.voiceKbId
+  if (out.playerKbId === undefined && legacy.playerKbId !== undefined) out.playerKbId = legacy.playerKbId
   return out
 }
 
@@ -349,9 +359,9 @@ export function buildAnnotationDividerLabelHtml(
   const extras: string[] = []
 
   let keys: string | null = null
-  if (meta?.asKbId) {
-    const a = kbIdToSlugKey(meta.asKbId)
-    const w = meta.withKbId ? kbIdToSlugKey(meta.withKbId) : ''
+  if (meta?.voiceKbId) {
+    const a = kbIdToSlugKey(meta.voiceKbId)
+    const w = meta.playerKbId ? kbIdToSlugKey(meta.playerKbId) : ''
     keys = w ? `${a}-${w}` : a
   } else {
     keys = chatDividerKeysFromSlugId(id)

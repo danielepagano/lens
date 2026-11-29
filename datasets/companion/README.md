@@ -32,7 +32,7 @@ Tag the depth objects onto whatever object is that character's **surface**, once
 |---|---|
 | `<surface>.<key>` | surface only |
 | `<surface>.<key>+` | surface, psyche, life — everything tagged there |
-| `chat --as <surface>.<key>` | the `+` form, automatically |
+| `chat --voice <surface>.<key>` | the `+` form, automatically |
 
 So a scene that wants a light touch pins the surface bare, and a scene that is *about* the character pins it with `+`. Chat always takes the `+` form, which is right: a two-character exchange with an authored psyche is a depth scene by definition.
 
@@ -58,7 +58,7 @@ Give each object a distinct job. Nothing that belongs on the surface goes in the
 4. Start chatting:
 
 ```bash
-lens chat --as companion.mara --with human.adam "It's @now. We meet at the coffee shop as planned."
+lens chat --voice companion.mara --player human.adam "It's @now. We meet at the coffee shop as planned."
 ```
 
 Use `@now` in a scene or message to insert the current day and approximate time in your timezone when real-world time matters.

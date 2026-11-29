@@ -1,30 +1,36 @@
 """Chat operator: character-to-character conversation.
 
-``lens chat --as <kb.id> [PROMPT]`` has the AI speak as a specific character
-in response to the current scene context.  The optional prompt provides stage
-directions (``--with`` mode) or is the opening beat of the exchange.
+``lens chat --voice <kb.id> [PROMPT]`` has the AI speak as a specific character
+(the **voice**) in response to the current scene context.  The optional prompt
+provides stage directions (``--player`` mode) or is the opening beat of the
+exchange.
 
-``lens chat --as npc.bob --with pc.amy [STAGE DIRECTIONS]`` opens a ``chat``
+``lens chat --voice npc.bob --player pc.amy [STAGE DIRECTIONS]`` opens a ``chat``
 session sub-node for a two-character conversation.  Inside the session,
-``lens chat [TEXT]`` appends TEXT as the ``--with`` character (attributed dialogue
-by default) and the AI responds as ``--as``, unless ``--wait`` skips the model.
-A new interlocutor can be introduced mid-session with a different ``--as`` value.
+``lens chat [TEXT]`` appends TEXT as the **player** character (attributed
+dialogue by default) and the AI responds as the voiced character, unless ``--wait`` skips
+the model.  A new interlocutor can be introduced mid-session with a different
+``--voice`` value.
+
+The roles are stored as ``voice_kb_id`` / ``player_kb_id``.  The legacy
+``as_kb_id`` / ``with_kb_id`` (CLI ``--as`` / ``--with``) keep their meaning
+and are renamed as each source is read (:mod:`lens.core.chat_roles`).
 
 Session lifecycle
 -----------------
-* First call → creates a sub-node (``chat[-prompt-slug]``), writes ``as_kb_id``
-  / ``with_kb_id`` / ``prompt`` / optional ``kb_pin`` (user pins only) into the
+* First call → creates a sub-node (``chat[-prompt-slug]``), writes ``voice_kb_id``
+  / ``player_kb_id`` / ``prompt`` / optional ``kb_pin`` (user pins only) into the
   **parent** annotation so the whole setup + first AI turn is one atomic unstaged
   transaction.  A rollback removes the sub-node entirely and the user can retry.
-* Subsequent calls inside the session → appends the user's ``--with`` character
-  line (see session flags below), then unless ``--wait`` the AI responds as
-  ``--as`` — in one unstaged transaction (rollback drops the new line and, when
-  applicable, the reply together).  ``as_kb_id`` / ``with_kb_id`` are derived
-  from the parent annotation and may be overridden per-call.
+* Subsequent calls inside the session → appends the user's player character
+  line (see session flags below), then unless ``--wait`` the AI responds as the
+  voice — in one unstaged transaction (rollback drops the new line and, when
+  applicable, the reply together).  ``voice_kb_id`` / ``player_kb_id`` are
+  derived from the parent annotation and may be overridden per-call.
 * ``--end`` → closes the session with a short prose summary.
 
-Session flags (direct ``--with`` turns only)
---------------------------------------------
+Session flags (direct player turns only)
+----------------------------------------
 * ``--narrate`` — append the line as blockquote text only (``> …``), without the
   ``[CharacterName]`` prefix used for spoken dialogue.
 * ``--wait`` — append the line(s) only; do not call the LLM and do not write a
@@ -48,6 +54,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, ClassVar, cast
 
 from lens.core.annotations import parse_annotations
+from lens.core.chat_roles import PLAYER_KB_ID, VOICE_KB_ID, canonicalize_chat_role_keys
 from lens.core.context import CrawlResult, crawl
 from lens.core.dice import DiceError
 from lens.core.exceptions import ValidationError
@@ -92,53 +99,53 @@ class ChatOperator(SessionOperator):
         return PromptStore(self.project_root).get("chat.system")
 
     def build_instruction(self, params: dict[str, Any]) -> str:
-        as_kb_id: str = params.get("as_kb_id") or ""
-        with_kb_id: str | None = params.get("with_kb_id") or None
-        as_name = _titlecase_kb_key(as_kb_id) if as_kb_id else "the character"
+        voice_kb_id: str = params.get(VOICE_KB_ID) or ""
+        player_kb_id: str | None = params.get(PLAYER_KB_ID) or None
+        voice_name = _titlecase_kb_key(voice_kb_id) if voice_kb_id else "the character"
         directions: str | None = params.get("prompt") or None
         with_line_mode = params.get("with_line_mode")
 
-        # The character sheet is NOT inlined here: ``--as`` / ``--with`` are
+        # The character sheet is NOT inlined here: the voice / player are
         # pinned into the crawl (``chat_session_extra_pins``), so embedding the
         # body again put a second verbatim copy in the task — in the volatile
         # tail, re-sent uncached every turn, while the cacheable copy already
         # sat in [RELEVANT KNOWLEDGE].  The instruction names who you are and
         # asserts nothing about what context happens to carry.
         prompts = PromptStore(self.project_root)
-        with_name = _titlecase_kb_key(with_kb_id) if with_kb_id else "the counterpart"
+        with_name = _titlecase_kb_key(player_kb_id) if player_kb_id else "the counterpart"
         with_line = ""
-        if with_kb_id and with_line_mode == _WITH_LINE_MODE_DIRECT:
+        if player_kb_id and with_line_mode == _WITH_LINE_MODE_DIRECT:
             with_line = "\n" + prompts.format("chat.with_line_instruction", with_name=with_name)
 
         if directions:
             if with_line_mode == _WITH_LINE_MODE_ASIDE:
                 return prompts.format(
                     "chat.instruction_with_aside_directions",
-                    as_name=as_name,
+                    as_name=voice_name,
                     directions=directions,
                 )
             return prompts.format(
                 "chat.instruction_with_directions",
-                as_name=as_name,
+                as_name=voice_name,
                 directions=directions,
                 with_line=with_line,
             )
         return prompts.format(
             "chat.instruction_continue",
-            as_name=as_name,
+            as_name=voice_name,
             with_line=with_line,
         )
 
     @classmethod
     def participants_for_crawl(cls, params: dict[str, Any]) -> dict[str, str]:
-        """Map ``as_kb_id`` / ``with_kb_id`` to graph participants."""
+        """Map ``voice_kb_id`` / ``player_kb_id`` to graph participants."""
         out: dict[str, str] = {}
-        as_kb_id = params.get("as_kb_id")
-        with_kb_id = params.get("with_kb_id")
-        if isinstance(as_kb_id, str):
-            out["as"] = as_kb_id
-        if isinstance(with_kb_id, str):
-            out["with"] = with_kb_id
+        voice_kb_id = params.get(VOICE_KB_ID)
+        player_kb_id = params.get(PLAYER_KB_ID)
+        if isinstance(voice_kb_id, str):
+            out["voice"] = voice_kb_id
+        if isinstance(player_kb_id, str):
+            out["player"] = player_kb_id
         return out
 
     @staticmethod
@@ -158,20 +165,20 @@ class ChatOperator(SessionOperator):
 
     @classmethod
     def enrich_params(cls, crawl_result: CrawlResult, params: dict[str, Any]) -> None:
-        """Validate that the ``--as`` character exists in the knowledge base."""
-        as_kb_id = params.get("as_kb_id")
-        if not as_kb_id:
+        """Validate that the voice character exists in the knowledge base."""
+        voice_kb_id = params.get(VOICE_KB_ID)
+        if not voice_kb_id:
             raise ValidationError(
-                "chat requires --as <kb.id> to specify the character the AI will voice"
+                "chat requires --voice <kb.id> to specify the character the AI will voice"
             )
-        # Character sheets are pulled into crawl via session params (``--as`` /
-        # ``--with``), not duplicated in ``kb_pin``, so we only validate existence
+        # Character sheets are pulled into crawl via session params (voice /
+        # player), not duplicated in ``kb_pin``, so we only validate existence
         # here.
         if crawl_result.project_root is not None:
             store = KnowledgeStore.for_project(crawl_result.project_root)
-            if not store.exists(as_kb_id):
+            if not store.exists(voice_kb_id):
                 raise ValidationError(
-                    f"--as '{as_kb_id}' does not exist in the knowledge base"
+                    f"--voice '{voice_kb_id}' does not exist in the knowledge base"
                 )
 
     # ── Session param helpers ──────────────────────────────────────────────
@@ -180,7 +187,7 @@ class ChatOperator(SessionOperator):
     def _derive_session_params(cls, session_node: NarrativeNode) -> dict[str, Any]:
         """Read session fields from the parent's chat annotation.
 
-        Includes ``as_kb_id`` and ``with_kb_id`` when set.
+        Includes ``voice_kb_id`` and ``player_kb_id`` when set.
         """
         if not session_node.key_path:
             return {}
@@ -201,16 +208,16 @@ class ChatOperator(SessionOperator):
                 and not ann.self_closing
             ):
                 result: dict[str, Any] = {}
-                if "as_kb_id" in ann.params:
-                    result["as_kb_id"] = str(ann.params["as_kb_id"])
-                if "with_kb_id" in ann.params:
-                    result["with_kb_id"] = str(ann.params["with_kb_id"])
+                if VOICE_KB_ID in ann.params:
+                    result[VOICE_KB_ID] = str(ann.params[VOICE_KB_ID])
+                if PLAYER_KB_ID in ann.params:
+                    result[PLAYER_KB_ID] = str(ann.params[PLAYER_KB_ID])
                 return result
         return {}
 
     @classmethod
     def _extract_extra(cls, kwargs: dict[str, Any]) -> tuple[str | None, str | None, bool, bool]:
-        """Pull session flags and ``as_kb_id`` / ``with_kb_id`` from ``extra_params``."""
+        """Pull session flags and ``voice_kb_id`` / ``player_kb_id`` from ``extra_params``."""
         raw = kwargs.get("extra_params")
         ep: dict[str, Any] = {}
         if isinstance(raw, dict):
@@ -218,11 +225,12 @@ class ChatOperator(SessionOperator):
             for k, v in raw_map.items():
                 if isinstance(k, str):
                     ep[k] = v
-        as_kb_id = ep.get("as_kb_id") if isinstance(ep.get("as_kb_id"), str) else None
-        with_kb_id = ep.get("with_kb_id") if isinstance(ep.get("with_kb_id"), str) else None
+        ep = canonicalize_chat_role_keys(ep)
+        voice_kb_id = ep.get(VOICE_KB_ID) if isinstance(ep.get(VOICE_KB_ID), str) else None
+        player_kb_id = ep.get(PLAYER_KB_ID) if isinstance(ep.get(PLAYER_KB_ID), str) else None
         narrate = bool(ep.get("narrate"))
         wait = bool(ep.get("wait"))
-        return as_kb_id, with_kb_id, narrate, wait
+        return voice_kb_id, player_kb_id, narrate, wait
 
     @staticmethod
     def _sep_before_blockquote_user_line(original: str) -> str:
@@ -254,7 +262,7 @@ class ChatOperator(SessionOperator):
     def _format_direct_user_block(
         cls,
         *,
-        with_kb_id: str | None,
+        player_kb_id: str | None,
         user_prompt: str,
         narrate: bool,
     ) -> str:
@@ -267,7 +275,7 @@ class ChatOperator(SessionOperator):
             for line in lines_list:
                 out.append(">" if not line.strip() else f"> {line}")
             return "\n".join(out) + "\n"
-        marker = cls._with_display_name(with_kb_id)
+        marker = cls._player_display_name(player_kb_id)
         first = True
         for line in lines_list:
             if first:
@@ -280,19 +288,19 @@ class ChatOperator(SessionOperator):
     # ── User-character line helper ─────────────────────────────────────────
 
     @classmethod
-    def _with_display_name(cls, with_kb_id: str | None) -> str:
-        return _titlecase_kb_key(with_kb_id) if with_kb_id else "User"
+    def _player_display_name(cls, player_kb_id: str | None) -> str:
+        return _titlecase_kb_key(player_kb_id) if player_kb_id else "User"
 
     @classmethod
-    async def _run_direct_with_turn(
+    async def _run_direct_player_turn(
         cls,
         *,
         session: ProjectSession,
         narrative: NarrativeNode,
         node: NarrativeNode,
         user_prompt: str,
-        with_kb_id: str | None,
-        as_kb_id: str,
+        player_kb_id: str | None,
+        voice_kb_id: str,
         with_line_mode: str,
         narrate: bool,
         wait: bool,
@@ -304,7 +312,7 @@ class ChatOperator(SessionOperator):
         includes: list[str] | None = None,
         workflow: WorkflowRunner | None = None,
     ) -> None:
-        """Append the ``--with`` blockquote; optionally run the LLM and ``write_start``.
+        """Append the player blockquote; optionally run the LLM and ``write_start``.
 
         With ``wait``, only the blockquote lines are appended (no ``[chat]`` pair),
         preserving one Markdown blockquote run across consecutive waits.
@@ -322,7 +330,7 @@ class ChatOperator(SessionOperator):
         except DiceError as e:
             raise ValidationError(str(e)) from e
         block = cls._format_direct_user_block(
-            with_kb_id=with_kb_id,
+            player_kb_id=player_kb_id,
             user_prompt=user_prompt,
             narrate=narrate,
         )
@@ -342,16 +350,16 @@ class ChatOperator(SessionOperator):
         storage = session.new_storage(owner=owner)
 
         ann_params: dict[str, Any] = {
-            "as_kb_id": as_kb_id,
-            "with_kb_id": with_kb_id,
+            VOICE_KB_ID: voice_kb_id,
+            PLAYER_KB_ID: player_kb_id,
             "with_line_mode": with_line_mode,
         }
         pins: list[str] = []
         unpins: list[str] = []
-        with_id = ann_params.get("with_kb_id")
-        with_extra = (
-            [str(with_id).strip()]
-            if isinstance(with_id, str) and str(with_id).strip()
+        player_id = ann_params.get(PLAYER_KB_ID)
+        player_extra = (
+            [str(player_id).strip()]
+            if isinstance(player_id, str) and str(player_id).strip()
             else []
         )
 
@@ -370,7 +378,7 @@ class ChatOperator(SessionOperator):
                     ann_params,
                     session=session,
                     narrative=narrative,
-                    extra_pins=cls.merge_extra_pin_ids(list(pins), with_extra),
+                    extra_pins=cls.merge_extra_pin_ids(list(pins), player_extra),
                     extra_unpins=unpins,
                     storage=crawl_storage,
                     participants=cls.participants_for_crawl(ann_params),
@@ -450,21 +458,21 @@ class ChatOperator(SessionOperator):
     @classmethod
     def _make_chat_slug(
         cls,
-        as_kb_id: str | None,
-        with_kb_id: str | None,
+        voice_kb_id: str | None,
+        player_kb_id: str | None,
         prompt: str | None,
         cursor: NarrativeNode,
     ) -> str:
         """Build a session slug from character keys and optional stage directions.
 
-        Pattern: ``chat-<as-key>[-<with-key>][-<direction-words>][-N]``
+        Pattern: ``chat-<voice-key>[-<player-key>][-<direction-words>][-N]``
         """
         parts: list[str] = []
-        if as_kb_id:
-            key = as_kb_id.split(".", 1)[-1] if "." in as_kb_id else as_kb_id
+        if voice_kb_id:
+            key = voice_kb_id.split(".", 1)[-1] if "." in voice_kb_id else voice_kb_id
             parts.append(_NONSLUG_RE.sub("-", key.lower()).strip("-"))
-        if with_kb_id:
-            key = with_kb_id.split(".", 1)[-1] if "." in with_kb_id else with_kb_id
+        if player_kb_id:
+            key = player_kb_id.split(".", 1)[-1] if "." in player_kb_id else player_kb_id
             parts.append(_NONSLUG_RE.sub("-", key.lower()).strip("-"))
         if prompt:
             direction_slug = prompt_to_slug(prompt, max_words=3)
@@ -489,8 +497,8 @@ class ChatOperator(SessionOperator):
         session: ProjectSession,
         narrative: NarrativeNode,
         cursor: NarrativeNode,
-        as_kb_id: str,
-        with_kb_id: str | None,
+        voice_kb_id: str,
+        player_kb_id: str | None,
         prompt: str | None,
         pins: list[str],
         llm_id: str | None,
@@ -505,7 +513,7 @@ class ChatOperator(SessionOperator):
     ) -> None:
         """Create child sub-node + generate first AI turn in one unstaged transaction.
 
-        All session parameters (``as_kb_id``, ``with_kb_id``, ``prompt``,
+        All session parameters (``voice_kb_id``, ``player_kb_id``, ``prompt``,
         ``kb_pin``) are stored in the **parent** annotation so a rollback
         removes the whole session and the user can retry cleanly.
         """
@@ -522,7 +530,7 @@ class ChatOperator(SessionOperator):
                 raise ValidationError(f"a node named '{slug}' already exists here")
             session_id = slug
         else:
-            session_id = cls._make_chat_slug(as_kb_id, with_kb_id, prompt, cursor)
+            session_id = cls._make_chat_slug(voice_kb_id, player_kb_id, prompt, cursor)
 
         rel_path = str(cursor.md_path().relative_to(session.git_root))
         owner = cls.owner_id(session_id, rel_path)
@@ -539,9 +547,9 @@ class ChatOperator(SessionOperator):
                 raise ValidationError(str(e)) from e
 
         # Build parent annotation params — everything the session needs.
-        ann_params: dict[str, Any] = {"as_kb_id": as_kb_id}
-        if with_kb_id:
-            ann_params["with_kb_id"] = with_kb_id
+        ann_params: dict[str, Any] = {VOICE_KB_ID: voice_kb_id}
+        if player_kb_id:
+            ann_params[PLAYER_KB_ID] = player_kb_id
         if prompt:
             ann_params["prompt"] = prompt
         if pins:
@@ -574,10 +582,10 @@ class ChatOperator(SessionOperator):
 
         # Validate character; build instruction params (prompt = stage directions).
         inst_params: dict[str, Any] = {
-            "as_kb_id": as_kb_id,
-            "with_kb_id": with_kb_id,
+            VOICE_KB_ID: voice_kb_id,
+            PLAYER_KB_ID: player_kb_id,
             "prompt": prompt,
-            "with_line_mode": _WITH_LINE_MODE_DIRECT if with_kb_id else None,
+            "with_line_mode": _WITH_LINE_MODE_DIRECT if player_kb_id else None,
         }
 
         # Crawl the child to assemble context (inherits ancestor pins).
@@ -589,7 +597,7 @@ class ChatOperator(SessionOperator):
                 narrative=narrative,
                 extra_pins=cls.merge_extra_pin_ids(
                     list(pins),
-                    [with_kb_id] if with_kb_id else [],
+                    [player_kb_id] if player_kb_id else [],
                 ),
                 storage=storage,
                 participants=cls.participants_for_crawl(inst_params),
@@ -687,7 +695,7 @@ class ChatOperator(SessionOperator):
     ) -> WorkflowOutcome | None:
         filtered: dict[str, Any] | None = None
         if extra_params:
-            ep = dict(extra_params)
+            ep = canonicalize_chat_role_keys(extra_params)
             ep.pop("narrate", None)
             ep.pop("wait", None)
             filtered = ep if ep else None
@@ -766,8 +774,8 @@ class ChatOperator(SessionOperator):
             if slug is not None:
                 # Unlike play/design, chat has no generic "nest a fresh
                 # session here" path: fresh chat sessions go through
-                # ``_start_fresh_session`` (requires --as, sets as_kb_id /
-                # with_kb_id on the parent annotation), which the base
+                # ``_start_fresh_session`` (requires --voice, sets voice_kb_id /
+                # player_kb_id on the parent annotation), which the base
                 # class's now-permissive ``run_session`` does not know to
                 # call. Reject explicitly rather than silently falling
                 # through to the generic (and wrong) fresh-session setup.
@@ -796,9 +804,9 @@ class ChatOperator(SessionOperator):
             )
 
         # Fresh session — atomic setup + first generation.
-        as_kb_id, with_kb_id, _narrate, _wait = cls._extract_extra(kwargs)
-        if not as_kb_id:
-            raise ValidationError("--as is required when starting a chat session")
+        voice_kb_id, player_kb_id, _narrate, _wait = cls._extract_extra(kwargs)
+        if not voice_kb_id:
+            raise ValidationError("--voice is required when starting a chat session")
 
         cursor = narrative.find_cursor()
         fresh_mentions, fresh_includes = cls.session_mention_ids(kwargs)
@@ -806,8 +814,8 @@ class ChatOperator(SessionOperator):
             session=session,
             narrative=narrative,
             cursor=cursor,
-            as_kb_id=as_kb_id,
-            with_kb_id=with_kb_id,
+            voice_kb_id=voice_kb_id,
+            player_kb_id=player_kb_id,
             prompt=prompt,
             pins=list(pins),
             llm_id=llm_id,
@@ -861,27 +869,27 @@ class ChatOperator(SessionOperator):
         on_info_event: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
         **kwargs: Any,
     ) -> None:
-        as_kb_id, with_kb_id, narrate, wait = cls._extract_extra(kwargs)
+        voice_kb_id, player_kb_id, narrate, wait = cls._extract_extra(kwargs)
 
         # Fall back to the parent annotation's stored params when not re-specified.
         derived = cls._derive_session_params(node)
-        session_as_kb_id = derived.get("as_kb_id")
-        session_with_kb_id = derived.get("with_kb_id")
-        if not as_kb_id:
-            as_kb_id = session_as_kb_id
-        if not with_kb_id:
-            with_kb_id = session_with_kb_id
+        session_voice_kb_id = derived.get(VOICE_KB_ID)
+        session_player_kb_id = derived.get(PLAYER_KB_ID)
+        if not voice_kb_id:
+            voice_kb_id = session_voice_kb_id
+        if not player_kb_id:
+            player_kb_id = session_player_kb_id
 
-        if not as_kb_id:
+        if not voice_kb_id:
             raise ValidationError(
-                "no character found in session — specify --as <kb.id> to identify "
+                "no character found in session — specify --voice <kb.id> to identify "
                 "who the AI voices"
             )
 
         is_direct_turn = (
-            with_kb_id is not None
-            and as_kb_id == session_as_kb_id
-            and with_kb_id == session_with_kb_id
+            player_kb_id is not None
+            and voice_kb_id == session_voice_kb_id
+            and player_kb_id == session_player_kb_id
         )
         with_line_mode = _WITH_LINE_MODE_DIRECT if is_direct_turn else _WITH_LINE_MODE_ASIDE
 
@@ -924,8 +932,8 @@ class ChatOperator(SessionOperator):
                             session=session,
                             narrative=narrative,
                             cursor=fresh_cursor,
-                            as_kb_id=as_kb_id or "",
-                            with_kb_id=with_kb_id,
+                            voice_kb_id=voice_kb_id or "",
+                            player_kb_id=player_kb_id,
                             prompt=saved_prompt,
                             pins=saved_pins,
                             llm_id=llm_id,
@@ -961,8 +969,8 @@ class ChatOperator(SessionOperator):
                     node, module_ids, pins, unpins, fm_storage, session
                 )
             inline_ep: dict[str, Any] = {
-                "as_kb_id": as_kb_id,
-                "with_kb_id": with_kb_id,
+                VOICE_KB_ID: voice_kb_id,
+                PLAYER_KB_ID: player_kb_id,
                 "with_line_mode": with_line_mode,
             }
             await cls.run_inline(
@@ -1002,18 +1010,18 @@ class ChatOperator(SessionOperator):
         # Session speaker turns answer the counterpart line. One-off
         # interjections instead treat the prompt as third-person stage directions.
         inline_ep2: dict[str, Any] = {
-            "as_kb_id": as_kb_id,
-            "with_kb_id": with_kb_id,
+            VOICE_KB_ID: voice_kb_id,
+            PLAYER_KB_ID: player_kb_id,
             "with_line_mode": with_line_mode,
         }
         if prompt and is_direct_turn:
-            await cls._run_direct_with_turn(
+            await cls._run_direct_player_turn(
                 session=session,
                 narrative=narrative,
                 node=node,
                 user_prompt=prompt,
-                with_kb_id=with_kb_id,
-                as_kb_id=as_kb_id,
+                player_kb_id=player_kb_id,
+                voice_kb_id=voice_kb_id,
                 with_line_mode=with_line_mode,
                 narrate=narrate,
                 wait=wait,

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from lens.core.address import NarrativeAddress
+from lens.core.chat_roles import LEGACY_CHAT_ROLE_KEYS, canonical_chat_role_key
 from lens.core.knowledge import parse_id
 from lens.core.mentions import MentionKind, append_mention_annotations
 from lens.core.narrative import NarrativeNode
@@ -98,6 +99,25 @@ def validate_param_key(key: str) -> None:
     k = key.strip()
     if not k:
         raise LensException("param key cannot be empty")
+
+
+_CHAT_ROLE_SCOPES = frozenset({"chat", "global"})
+
+
+def param_key_spellings(scope: str, key: str) -> tuple[str, tuple[str, ...]]:
+    """The key a param write uses, and every spelling of it on one node.
+
+    Chat role keys are written under their canonical names (``voice_kb_id`` /
+    ``player_kb_id``) even when the legacy ``as_kb_id`` / ``with_kb_id`` is
+    given, in the scopes chat reads (``chat`` and ``global``). Every other key
+    and scope is written exactly as given.
+    """
+    k = key.strip()
+    if scope not in _CHAT_ROLE_SCOPES:
+        return k, (k,)
+    canonical = canonical_chat_role_key(k)
+    legacy = tuple(old for old, new in LEGACY_CHAT_ROLE_KEYS.items() if new == canonical)
+    return canonical, (canonical, *legacy)
 
 
 def validate_ids(ids: list[str]) -> None:
@@ -277,7 +297,8 @@ def param_set(
     except (RuntimeError, ValueError) as e:
         raise LensException(str(e)) from e
     storage = session.new_storage(owner=None)
-    set_param(target, sc, key.strip(), val, storage)
+    write_key, spellings = param_key_spellings(sc, key)
+    set_param(target, sc, write_key, val, storage, drop_keys=spellings)
     return 1, target.path_str()
 
 
@@ -295,7 +316,8 @@ def param_unset(
     except (RuntimeError, ValueError) as e:
         raise LensException(str(e)) from e
     storage = session.new_storage(owner=None)
-    unset_param(target, sc, key.strip(), storage)
+    for spelling in param_key_spellings(sc, key)[1]:
+        unset_param(target, sc, spelling, storage)
     return 1, target.path_str()
 
 
@@ -316,7 +338,8 @@ def param_set_value(
     except (RuntimeError, ValueError) as e:
         raise LensException(str(e)) from e
     storage = session.new_storage(owner=None)
-    set_param(target, sc, key.strip(), val, storage)
+    write_key, spellings = param_key_spellings(sc, key)
+    set_param(target, sc, write_key, val, storage, drop_keys=spellings)
     return 1, target.path_str()
 
 

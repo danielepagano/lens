@@ -4,7 +4,7 @@ Create or refine one companion for chat, end to end: the surface the user talks 
 
 The user can then run:
 
-`lens chat --as companion.<name> --with human.<name> "..."`
+`lens chat --voice companion.<name> --player human.<name> "..."`
 
 `companion._template` is in RELEVANT KNOWLEDGE when you use this module. Inspect `psyche._template` and `life._template` before emitting final objects, and `human._template` only if the user wants help creating the counterpart too.
 

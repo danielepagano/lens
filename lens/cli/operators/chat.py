@@ -10,6 +10,8 @@ from lens.cli.help_strings import (
     ARG_PROMPT_CHAT,
     OP_CHAT,
     OPT_AS_CHAT,
+    OPT_PLAYER,
+    OPT_VOICE,
     OPT_WITH,
     OPT_PIN,
     OPT_UNPIN,
@@ -28,6 +30,7 @@ from lens.cli.options import (
     pin_option,
     unpin_option,
 )
+from lens.core.chat_roles import PLAYER_KB_ID, VOICE_KB_ID
 from lens.core.exceptions import OperatorError, LensException
 from lens.core.knowledge import validate_ids_exist
 from lens.core.operator_params import chat_invocation_uses_session, prepare_chat_invocation
@@ -46,23 +49,34 @@ async def _print_token(chunk: str) -> None:
     print(chunk, end="", flush=True)
 
 
+def _role_flag(
+    value: str | None, flag: str, legacy_value: str | None, legacy_flag: str
+) -> str | None:
+    """One chat role from its flag or its deprecated spelling (warns on stderr)."""
+    if legacy_value is None:
+        return value
+    if value is not None:
+        raise typer.BadParameter(
+            f"{legacy_flag} is the deprecated spelling of {flag}; pass only {flag}"
+        )
+    typer.echo(f"lens chat: {legacy_flag} is deprecated; use {flag}", err=True)
+    return legacy_value
+
+
 @app.callback()
 def chat(
     prompt: str = typer.Argument(
         None,
         help=ARG_PROMPT_CHAT,
     ),
-    as_kb_id: str | None = typer.Option(
-        None,
-        "--as",
-        "-as",
-        help=OPT_AS_CHAT,
+    voice: str | None = typer.Option(None, "--voice", help=OPT_VOICE),
+    player: str | None = typer.Option(None, "--player", help=OPT_PLAYER),
+    # Deprecated spellings (#198): same meaning, warn, removed in a later release.
+    legacy_as: str | None = typer.Option(
+        None, "--as", "-as", help=OPT_AS_CHAT, hidden=True
     ),
-    with_kb_id: str | None = typer.Option(
-        None,
-        "--with",
-        "-w",
-        help=OPT_WITH,
+    legacy_with: str | None = typer.Option(
+        None, "--with", "-w", help=OPT_WITH, hidden=True
     ),
     pin: list[str] = pin_option(OPT_PIN),
     unpin: list[str] = unpin_option(OPT_UNPIN),
@@ -93,13 +107,15 @@ def chat(
 ) -> None:
     """Have the AI speak as a specific character in the current scene.
 
-    Use --as <kb.id> to specify which character the AI voices.  Without --with,
-    this is a one-shot inline response written directly into the current node.
+    Use --voice <kb.id> to specify which character the AI voices.  Without
+    --player, this is a one-shot inline response written directly into the
+    current node.
 
-    With --with <kb.id>, opens a session sub-node for a back-and-forth
-    conversation.  Inside the session, typing text sends it as the --with
-    character and the AI responds as --as.  Subsequent calls without --with
-    inside an open session continue that session automatically.
+    With --player <kb.id> (the character you play), opens a session sub-node for
+    a back-and-forth conversation.  Inside the session, typing text sends it as
+    the player character and the AI responds as the voiced character.
+    Subsequent calls without --player inside an open session continue that
+    session automatically.
 
     In-session only: --narrate formats the line as a plain blockquote (no
     [Character] prefix).  --wait appends without calling the LLM (several waits
@@ -120,11 +136,18 @@ def chat(
         )
         raise typer.Exit(1)
 
+    try:
+        voice_kb_id = _role_flag(voice, "--voice", legacy_as, "--as")
+        player_kb_id = _role_flag(player, "--player", legacy_with, "--with")
+    except typer.BadParameter as e:
+        typer.echo(f"lens chat: {e}", err=True)
+        raise typer.Exit(1)
+
     extra_params: dict[str, Any] = {}
-    if as_kb_id:
-        extra_params["as_kb_id"] = as_kb_id
-    if with_kb_id:
-        extra_params["with_kb_id"] = with_kb_id
+    if voice_kb_id:
+        extra_params[VOICE_KB_ID] = voice_kb_id
+    if player_kb_id:
+        extra_params[PLAYER_KB_ID] = player_kb_id
     if narrate:
         extra_params["narrate"] = True
     if wait:
@@ -138,21 +161,21 @@ def chat(
         extra_params=extra_params,
     )
 
-    if not end and not retry and not extra_params.get("as_kb_id") and not prompt:
+    if not end and not retry and not extra_params.get(VOICE_KB_ID) and not prompt:
         typer.echo(
-            "lens chat: prompt or --as is required (unless using --end or --retry)",
+            "lens chat: prompt or --voice is required (unless using --end or --retry)",
             err=True,
         )
         raise typer.Exit(1)
 
-    # --as / --with are passed as session params; crawl adds their KB objects to
-    # context without duplicating them in kb_pin (same idea as --as).
+    # --voice / --player are passed as session params; crawl adds their KB
+    # objects to context without duplicating them in kb_pin.
     all_pins = list(pin)
 
     try:
         ids_check = list(all_pins) + list(unpin) + list(mention) + list(include)
-        ak = extra_params.get("as_kb_id")
-        wk = extra_params.get("with_kb_id")
+        ak = extra_params.get(VOICE_KB_ID)
+        wk = extra_params.get(PLAYER_KB_ID)
         if isinstance(ak, str):
             ids_check.append(ak)
         if isinstance(wk, str):

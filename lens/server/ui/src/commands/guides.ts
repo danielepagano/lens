@@ -96,8 +96,8 @@ chat [prompt]
 
 ### Options
 
-- \`--as\` — KB id of the character the AI will voice (e.g. \`npc.bob\`, \`pc.alice\`)
-- \`--with\` — KB id of the counterpart character the user plays (e.g. \`pc.amy\`); triggers session mode
+- \`--voice\` — KB id of the character the AI will voice (e.g. \`npc.bob\`, \`companion.mara\`)
+- \`--player\` — KB id of the counterpart character the user plays (e.g. \`pc.amy\`); triggers session mode
 - \`--end\` — Close the current chat session
 - \`--narrate\` — In a session: append as blockquote prose only (no [Name] prefix)
 - \`--wait\` — In a session: append text only, do not request an AI reply
@@ -110,9 +110,10 @@ chat [prompt]
 
 ### Notes
 
-- Without \`--with\`, this is a one-shot inline response written directly into the current node.
-- With \`--with\`, opens a session sub-node for a back-and-forth conversation. Inside the session, typing text sends it as the \`--with\` character and the AI responds as \`--as\`.
-- Subsequent calls without \`--with\` inside an open session continue that session automatically.
+- Without \`--player\`, this is a one-shot inline response written directly into the current node.
+- With \`--player\`, opens a session sub-node for a back-and-forth conversation. Inside the session, typing text sends it as the player character and the AI responds as the voiced character.
+- Subsequent calls without \`--player\` inside an open session continue that session automatically.
+- \`--as\` / \`--with\` are deprecated spellings of \`--voice\` / \`--player\`.
 `,
   edit: `## edit
 

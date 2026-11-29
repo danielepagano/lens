@@ -611,8 +611,9 @@ class TestStatsActiveSessionOperator(unittest.TestCase):
       self.assertEqual(
           result.effective_params_at_cursor,
           {
-              "chat:as_kb_id": "npc.pinned",
-              "chat:with_kb_id": "pc.pinned",
+              # Legacy pinned keys are reported under their canonical names.
+              "chat:player_kb_id": "pc.pinned",
+              "chat:voice_kb_id": "npc.pinned",
               "global:llm_id": "from_toml",
           },
       )

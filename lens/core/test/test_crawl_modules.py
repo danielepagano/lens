@@ -334,10 +334,10 @@ class TestCrawlTransforms(unittest.TestCase):
     def test_participant_transform_adds_log_components(self) -> None:
         graph = CrawlGraph()
 
-        ParticipantTransform(participants={"as": "npc.bob", "with": "pc.amy"}).apply(graph)
+        ParticipantTransform(participants={"voice": "npc.bob", "player": "pc.amy"}).apply(graph)
 
-        self.assertEqual(graph.metadata["participant:as"], "npc.bob")
-        self.assertEqual(graph.metadata["participant:with"], "pc.amy")
+        self.assertEqual(graph.metadata["participant:voice"], "npc.bob")
+        self.assertEqual(graph.metadata["participant:player"], "pc.amy")
         self.assertEqual(len(graph.components_of_kind("participant")), 2)
         self.assertEqual(graph.components_of_kind("participant")[0].visibility, {"log"})
 

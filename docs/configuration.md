@@ -526,8 +526,8 @@ llm_id = "fast"
 reasoning = true
 
 [params.chat]
-as_kb_id = "npc.bob"
-with_kb_id = "pc.amy"
+voice_kb_id = "npc.bob"
+player_kb_id = "pc.amy"
 narrate = true
 wait = false
 ```
@@ -537,11 +537,13 @@ wait = false
 | `params.global` | Every operator |
 | `params.<slug>` | Only that operator (`chat`, `write`, `play`, …) |
 
-Use **canonical** keys (same as annotations / `extra_params`): `llm_id`, `reasoning`, `as_kb_id`, `with_kb_id`, `narrate`, `wait`, `as_pc`, `pass`, etc.
+Use **canonical** keys (same as annotations / `extra_params`): `llm_id`, `reasoning`, `voice_kb_id`, `player_kb_id`, `narrate`, `wait`, `as_pc`, `pass`, etc.
+
+**Legacy chat keys:** `as_kb_id` / `with_kb_id` (the chat voice / player before #198) are still read with that meaning, in `lens.toml`, front matter and `[chat:…]` annotations. They are renamed per source *before* inheritance, so a descendant's `player_kb_id` overrides an ancestor's `with_kb_id` (and the reverse). Within one source the canonical key wins. Existing files are not migrated. New writes use the canonical keys: `lens pin param` writes the canonical key and drops the legacy spelling from that node, and a chat `--retry` that regenerates a legacy block rewrites that block's tag.
 
 **Inheritance:** `lens.toml` `[params]` first, then each narrative ancestor **root → cursor**; deeper nodes win. **Invocation always wins** over pins (CLI flags, API body, `extra_params`).
 
-**Chat sessions:** if the cursor is inside an open chat session and the caller does not pass `as_kb_id` / `with_kb_id`, pinned character ids are ignored so the session annotation defines speakers.
+**Chat sessions:** if the cursor is inside an open chat session and the caller does not pass `voice_kb_id` / `player_kb_id`, pinned character ids are ignored so the session annotation defines speakers.
 
 Edit via `lens pin param` / `lens pin var` (see CLI reference).
 

@@ -127,6 +127,7 @@ from lens.core.annotations import (
     parse_annotations,
     strip_markdown_comments,
 )
+from lens.core.chat_roles import PLAYER_KB_ID
 from lens.core.command_tools import CommandToolFn
 from lens.core.context import (
     CrawlResult,
@@ -1143,7 +1144,7 @@ class Operator(ABC):
         """Operator-specific participants to set on :class:`CrawlSpec`.
 
         Default is empty.  Override in subclasses (e.g. ``chat``) to map
-        annotation params like ``as_kb_id`` / ``with_kb_id`` onto graph
+        annotation params like ``voice_kb_id`` / ``player_kb_id`` onto graph
         participants without rebuilding ``extra_crawl_transforms``.
         """
         del params
@@ -1828,7 +1829,7 @@ class Operator(ABC):
         ann_line = cls.ann_line_for_append(current_text)
         owner = cls.owner_id(None, rel_path, line=ann_line)
 
-        with_id = ann_params.get("with_kb_id")
+        with_id = ann_params.get(PLAYER_KB_ID)
         with_extra = (
             [str(with_id).strip()]
             if isinstance(with_id, str) and str(with_id).strip()
@@ -1931,7 +1932,7 @@ class Operator(ABC):
         owner = cls._owner_for_ann(existing_ann, rel_path)
         op = cls(session.new_storage(owner=owner), narrative)
 
-        with_id = existing_ann.params.get("with_kb_id")
+        with_id = existing_ann.params.get(PLAYER_KB_ID)
         with_extra = (
             [str(with_id).strip()]
             if isinstance(with_id, str) and str(with_id).strip()
@@ -2068,7 +2069,7 @@ class Operator(ABC):
             # tag with `new_params`, so the on-disk scan already sees them — and
             # it emptied the body it is about to regenerate, so the turn that
             # would have expired them no longer counts.
-            with_id = new_params.get("with_kb_id")
+            with_id = new_params.get(PLAYER_KB_ID)
             with_extra = (
                 [str(with_id).strip()]
                 if isinstance(with_id, str) and str(with_id).strip()

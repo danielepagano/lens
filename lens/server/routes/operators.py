@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from lens.core.compression import Aggressiveness
 from lens.core.commands.pin import resolve_node
@@ -17,6 +17,12 @@ from lens.core.commands.rollback import execute_rollback
 from lens.core.exceptions import OperatorError, LensException, ValidationError
 from lens.core.knowledge import validate_ids_exist
 from lens.core.now import set_request_timezone
+from lens.core.chat_roles import (
+    LEGACY_CHAT_ROLE_KEYS,
+    PLAYER_KB_ID,
+    VOICE_KB_ID,
+    canonicalize_role_fields,
+)
 from lens.core.operator_params import chat_invocation_uses_session, prepare_chat_invocation
 from lens.core.storage import Storage
 from lens.core.llm import llm_progress_scope
@@ -139,8 +145,8 @@ class AdvanceBody(BaseModel):
 
 class ChatBody(BaseModel):
     prompt: str | None = None
-    as_kb_id: str | None = None
-    with_kb_id: str | None = None
+    voice_kb_id: str | None = None
+    player_kb_id: str | None = None
     narrate: bool | None = None
     wait: bool | None = None
     pins: list[str] = []
@@ -152,6 +158,12 @@ class ChatBody(BaseModel):
     retry: bool = False
     end: bool = False
     slug: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_role_fields(cls, data: Any) -> Any:
+        # Legacy ``as_kb_id`` / ``with_kb_id`` keep their meaning (#198).
+        return canonicalize_role_fields(data, LEGACY_CHAT_ROLE_KEYS)
 
 
 class CollateBody(BaseModel):
@@ -774,10 +786,10 @@ async def operator_chat(
     target_ref: list[str] = [str(cursor.to_address())]
 
     extra_params: dict[str, Any] = {}
-    if body.as_kb_id is not None:
-        extra_params["as_kb_id"] = body.as_kb_id
-    if body.with_kb_id is not None:
-        extra_params["with_kb_id"] = body.with_kb_id
+    if body.voice_kb_id is not None:
+        extra_params[VOICE_KB_ID] = body.voice_kb_id
+    if body.player_kb_id is not None:
+        extra_params[PLAYER_KB_ID] = body.player_kb_id
     if body.narrate is not None:
         extra_params["narrate"] = body.narrate
     if body.wait is not None:
@@ -795,8 +807,8 @@ async def operator_chat(
     )
 
     validate_kb_ids = list(pins)
-    ak = merged_chat_extra.get("as_kb_id")
-    wk = merged_chat_extra.get("with_kb_id")
+    ak = merged_chat_extra.get(VOICE_KB_ID)
+    wk = merged_chat_extra.get(PLAYER_KB_ID)
     if isinstance(ak, str):
         validate_kb_ids.append(ak)
     if isinstance(wk, str):

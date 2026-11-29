@@ -45,8 +45,8 @@ def use(
         hint = use_narrative(
             slug,
             narrative_kind=narrative_kind,
-            companion_as_kb_id=companion,
-            companion_with_kb_id=human,
+            companion_voice_kb_id=companion,
+            companion_player_kb_id=human,
         )
         typer.echo(f"Using narrative '{slug}'")
         if hint:

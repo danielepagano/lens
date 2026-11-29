@@ -32,7 +32,7 @@ Full reference for Lens commands, the knowledge store, pins, sections, and AI op
    lens pin        # kb / var / param at nodes (see lens pin --help)
    lens write      # AI: generate narrative text at the cursor
    lens edit       # AI or manual: rewrite/replace a selected line range in narrative
-   lens chat       # AI: in-character speech (--as / optional --with session)
+   lens chat       # AI: in-character speech (--voice / optional --player session)
    lens rewind     # move the cursor back to a node or line, deleting what comes after
    lens rollback   # discard or compensate a pending operator transaction
    lens commit     # stage all changes (git add -A)
@@ -1041,15 +1041,17 @@ Arguments: `ADDRESS START_LINE END_LINE [PROMPT]`
 
 ### `lens chat`
 
-Streams dialogue as a specific knowledge-base character (`--as` / `-as`). The model receives that object’s text in the task (it is not added as a pin, so it does not duplicate “relevant knowledge”). Requires an active narrative (`lens use`).
+Streams dialogue as a specific knowledge-base character (`--voice`). The voice and player objects reach the model through the crawl, in relevant knowledge, without being added to `kb_pin`. Requires an active narrative (`lens use`).
 
-**Character framing:** `--as` picks the KB character whose sheet is inlined into the task, together with the  chat system prompt (in-character voice and boundaries). After the session is open, when `--as` / `--with` match the pair recorded in the session’s parent annotation, your `PROMPT` is appended as your character’s line and the bundled instructions bias narration toward **first** person and **second** person toward that counterpart (`chat.with_line_instruction`). Change `--as` or `--with` and the same text is read as **third-person** stage direction for a one-off beat (e.g. a waiter interrupting a date), not as the other character speaking.
+**Character framing:** `--voice` picks the KB character the AI speaks as, together with the chat system prompt (in-character voice and boundaries); `--player` is the character **you** play. After the session is open, when `--voice` / `--player` match the pair recorded in the session’s parent annotation, your `PROMPT` is appended as your character’s line and the bundled instructions bias narration toward **first** person and **second** person toward that counterpart (`chat.with_line_instruction`). Change `--voice` or `--player` and the same text is read as **third-person** stage direction for a one-off beat (e.g. a waiter interrupting a date), not as the other character speaking.
 
-**One-shot (no `--with`):** With `--as <kb.id>` and optional stage directions, the AI speaks once in the **current** node (inline), like a single in-character beat (descriptions in third person).
+**One-shot (no `--player`):** With `--voice <kb.id>` and optional stage directions, the AI speaks once in the **current** node (inline), like a single in-character beat (descriptions in third person).
 
-**Session (`--with`):** With `--as` and `--with` / `-w` (the KB id of the character **you** play), Lens creates a **chat** sub-node under the cursor. Your prompt is treated as stage directions for the opening exchange. Inside that session, later invocations can omit `--with`; plain text is appended as your character’s line (blockquote), then the AI responds as `--as`. You can pass a new `--as` on a later call to switch which character the AI voices for a one-off beat.
+**Session (`--player`):** With `--voice` and `--player` (the KB id of the character **you** play), Lens creates a **chat** sub-node under the cursor. Your prompt is treated as stage directions for the opening exchange. Inside that session, later invocations can omit `--player`; plain text is appended as your character’s line (blockquote), then the AI responds as the voiced character. You can pass a new `--voice` on a later call to switch which character the AI voices for a one-off beat.
 
-The `--with` id is merged into crawl context the same way as `--as` (not written to `kb_pin` unless you add it with `-p`).
+The `--player` id is merged into crawl context the same way as `--voice` (not written to `kb_pin` unless you add it with `-p`).
+
+**Deprecated `--as` / `--with`:** before #198, chat used `--as` (`-as`) for the voice and `--with` (`-w`) for the player, the opposite of `play --as`. They still work with that meaning, print a deprecation warning, and will be removed in a later release; `--as` then belongs to `play` alone. Stored keys are `voice_kb_id` / `player_kb_id`; legacy keys in existing files keep working (see [configuration](../../docs/configuration.md#params)).
 
 **Remember (durable KB updates when prose is summarized):** When Lens summarizes a block of prose, it can run a short **remember** pass that may call `kb_patch` on specific KB objects you designate.
 
@@ -1064,23 +1066,24 @@ What you do:
 Only ids that carry a `remember.*` tag are patch targets; `kb_patch` is restricted to that set for that call.
 
 ```bash
-lens chat --as npc.innkeeper "warn them about the curfew"
-lens chat --as npc.bob --with pc.amy "Amy corners Bob behind the stables"
-lens chat "I never saw the letter."              # inside session: your line, then AI as --as
-lens chat --as npc.guard "freeze!"               # mid-session: switch AI voice to the guard
+lens chat --voice npc.innkeeper "warn them about the curfew"
+lens chat --voice npc.bob --player pc.amy "Amy corners Bob behind the stables"
+lens chat "I never saw the letter."              # inside session: your line, then the voiced character replies
+lens chat --voice npc.guard "freeze!"            # mid-session: switch AI voice to the guard
 lens chat --retry                                # discard last generation and regenerate
 lens chat --end                                  # close session with a short prose summary
-lens chat --as npc.bob --with pc.amy -s alley "opening beat"   # optional sub-node id (--slug / -s)
+lens chat --voice npc.bob --player pc.amy -s alley "opening beat"   # optional sub-node id (--slug / -s)
 ```
 
 Arguments: `[PROMPT]`
 
-- `PROMPT` — Stage directions for a new or guided exchange (especially with `--with`), your character’s line inside an open session, or the beat for a one-shot. Can be omitted when using only `--end` or `--retry` (see `lens chat --help`).
+- `PROMPT` — Stage directions for a new or guided exchange (especially with `--player`), your character’s line inside an open session, or the beat for a one-shot. Can be omitted when using only `--end` or `--retry` (see `lens chat --help`).
 
 Options:
 
-- `--as` / `-as` — KB id the AI embodies (e.g. `npc.bob`, `pc.alice`). Required for new inline or session calls; inside an open session it can override the voiced character.
-- `--with` / `-w` — KB id of your character; starts (or re-enters explicit) session mode when set together with session handling. After the session exists, you may omit it and Lens continues the active chat session.
+- `--voice` — KB id the AI embodies (e.g. `npc.bob`, `companion.mara`). Required for new inline or session calls; inside an open session it can override the voiced character.
+- `--player` — KB id of your character; starts (or re-enters explicit) session mode when set together with session handling. After the session exists, you may omit it and Lens continues the active chat session.
+- `--as` / `-as`, `--with` / `-w` — deprecated spellings of `--voice` / `--player` (same meaning; warn; hidden from `--help`). Passing both spellings of one role is an error.
 - `--slug` / `-s` — Sub-node key for a **new** session (default: auto-generated from characters and prompt). If you pass a bare name, Lens prefixes it with `chat-` when needed. Not used with `--end` or `--retry`.
 - `-p` / `--pin`, `-u` / `--unpin`, `-l` / `--llm`, `--reasoning`, `-r` / `--retry` — same ideas as other AI operators.
 - With `--end`, an optional `PROMPT` is treated as extra instructions for the session summary LLM (same narrative templates as usual, plus your guidance).

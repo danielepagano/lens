@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Literal, cast
 import tomli_w
 
+from lens.core.chat_roles import PLAYER_KB_ID, VOICE_KB_ID
 from lens.core.exceptions import LensException
 from lens.core.knowledge import KnowledgeStore, parse_id
 from lens.core.narrative import NarrativeNode
@@ -34,11 +35,11 @@ def _proper_title_from_kb_key(key: str) -> str:
 def _ensure_companion_kb_objects(
     project_root: Path,
     storage: Storage,
-    as_kb_id: str,
-    with_kb_id: str,
+    voice_kb_id: str,
+    player_kb_id: str,
 ) -> None:
     kb = KnowledgeStore.for_project(project_root, storage=storage)
-    for kid in (as_kb_id, with_kb_id):
+    for kid in (voice_kb_id, player_kb_id):
         if not kb.exists(kid):
             kb.store_object(kid, None, use_template=True)
 
@@ -48,21 +49,21 @@ def _bootstrap_companion_chat_root(
     project_root: Path,
     git_root: Path,
     slug: str,
-    as_kb_id: str,
-    with_kb_id: str,
+    voice_kb_id: str,
+    player_kb_id: str,
 ) -> None:
     try:
-        as_type, as_key = parse_id(as_kb_id)
-        with_type, with_key = parse_id(with_kb_id)
+        voice_type, voice_key = parse_id(voice_kb_id)
+        player_type, player_key = parse_id(player_kb_id)
     except ValueError as e:
         raise LensException(str(e)) from e
-    if as_type != "companion":
+    if voice_type != "companion":
         raise LensException(
-            f"companion chat expects a companion.* id for the companion role (got '{as_kb_id}')"
+            f"companion chat expects a companion.* id for the companion role (got '{voice_kb_id}')"
         )
-    if with_type != "human":
+    if player_type != "human":
         raise LensException(
-            f"companion chat expects a human.* id for the human role (got '{with_kb_id}')"
+            f"companion chat expects a human.* id for the human role (got '{player_kb_id}')"
         )
 
     datasets = get_selected_datasets(project_root)
@@ -72,18 +73,18 @@ def _bootstrap_companion_chat_root(
         )
 
     storage = Storage(git_root)
-    _ensure_companion_kb_objects(project_root, storage, as_kb_id, with_kb_id)
+    _ensure_companion_kb_objects(project_root, storage, voice_kb_id, player_kb_id)
 
     narrative_dir = project_root / "narrative" / slug
     root_node = NarrativeNode(narrative_root=narrative_dir, key_path=())
     node_path = narrative_dir / "_node.md"
-    title_a = _proper_title_from_kb_key(as_key)
-    title_b = _proper_title_from_kb_key(with_key)
+    title_a = _proper_title_from_kb_key(voice_key)
+    title_b = _proper_title_from_kb_key(player_key)
     heading = f"# {title_a} & {title_b}\n"
     storage.write_file(node_path, heading)
-    pin(root_node, [f"{as_kb_id}+", f"{with_kb_id}+"], storage)
-    set_param(root_node, "chat", "as_kb_id", as_kb_id, storage)
-    set_param(root_node, "chat", "with_kb_id", with_kb_id, storage)
+    pin(root_node, [f"{voice_kb_id}+", f"{player_kb_id}+"], storage)
+    set_param(root_node, "chat", VOICE_KB_ID, voice_kb_id, storage)
+    set_param(root_node, "chat", PLAYER_KB_ID, player_kb_id, storage)
 
 
 def use_narrative_for_project(
@@ -92,8 +93,8 @@ def use_narrative_for_project(
     git_root: Path,
     *,
     narrative_kind: Literal["default", "companion_chat"] = "default",
-    companion_as_kb_id: str | None = None,
-    companion_with_kb_id: str | None = None,
+    companion_voice_kb_id: str | None = None,
+    companion_player_kb_id: str | None = None,
 ) -> str | None:
     """Switch the active narrative in *project_root* to *slug*, creating it if necessary.
 
@@ -123,7 +124,7 @@ def use_narrative_for_project(
 
     node_path = narrative_dir / "_node.md"
     if narrative_kind == "companion_chat":
-        if not companion_as_kb_id or not companion_with_kb_id:
+        if not companion_voice_kb_id or not companion_player_kb_id:
             raise LensException(
                 "companion chat requires both companion (companion.*) and human (human.*) KB ids"
             )
@@ -131,8 +132,8 @@ def use_narrative_for_project(
             project_root=project_root,
             git_root=git_root,
             slug=slug,
-            as_kb_id=companion_as_kb_id.strip(),
-            with_kb_id=companion_with_kb_id.strip(),
+            voice_kb_id=companion_voice_kb_id.strip(),
+            player_kb_id=companion_player_kb_id.strip(),
         )
         return _COMPANION_BOOTSTRAP_HINT
 
@@ -145,8 +146,8 @@ def use_narrative(
     slug: str,
     *,
     narrative_kind: Literal["default", "companion_chat"] = "default",
-    companion_as_kb_id: str | None = None,
-    companion_with_kb_id: str | None = None,
+    companion_voice_kb_id: str | None = None,
+    companion_player_kb_id: str | None = None,
 ) -> str | None:
     if not slug.strip():
         raise LensException("SLUG cannot be empty.")
@@ -164,6 +165,6 @@ def use_narrative(
         root,
         git_root,
         narrative_kind=narrative_kind,
-        companion_as_kb_id=companion_as_kb_id,
-        companion_with_kb_id=companion_with_kb_id,
+        companion_voice_kb_id=companion_voice_kb_id,
+        companion_player_kb_id=companion_player_kb_id,
     )

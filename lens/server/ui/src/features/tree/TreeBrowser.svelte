@@ -20,8 +20,8 @@
   let createNarrativeError = $state('')
   let createNarrativeBusy = $state(false)
   let narrativeKind = $state<NarrativeKind>('default')
-  let companionAsKbId = $state('')
-  let companionWithKbId = $state('')
+  let companionVoiceKbId = $state('')
+  let companionPlayerKbId = $state('')
   let createNarrativeBootstrapHint = $state('')
 
   const SLUG_RE = /^[a-zA-Z0-9_-]+$/
@@ -82,8 +82,8 @@
     createNarrativeError = ''
     createNarrativeBootstrapHint = ''
     narrativeKind = 'default'
-    companionAsKbId = COMPANION_PREFIX
-    companionWithKbId = HUMAN_PREFIX
+    companionVoiceKbId = COMPANION_PREFIX
+    companionPlayerKbId = HUMAN_PREFIX
     createDialog?.showModal()
   }
 
@@ -103,8 +103,8 @@
   }
 
   function ensureCompanionDefaults() {
-    companionAsKbId = normalizeCompanionKbId(companionAsKbId, COMPANION_PREFIX)
-    companionWithKbId = normalizeCompanionKbId(companionWithKbId, HUMAN_PREFIX)
+    companionVoiceKbId = normalizeCompanionKbId(companionVoiceKbId, COMPANION_PREFIX)
+    companionPlayerKbId = normalizeCompanionKbId(companionPlayerKbId, HUMAN_PREFIX)
   }
 
   function kbPrefixFilled(prefix: string, value: string): boolean {
@@ -129,12 +129,12 @@
     ensureCompanionDefaults()
   }
 
-  function handleCompanionAsKbIdInput(event: Event) {
-    companionAsKbId = normalizeCompanionKbId(selectValue(event), COMPANION_PREFIX)
+  function handleCompanionVoiceKbIdInput(event: Event) {
+    companionVoiceKbId = normalizeCompanionKbId(selectValue(event), COMPANION_PREFIX)
   }
 
-  function handleCompanionWithKbIdInput(event: Event) {
-    companionWithKbId = normalizeCompanionKbId(selectValue(event), HUMAN_PREFIX)
+  function handleCompanionPlayerKbIdInput(event: Event) {
+    companionPlayerKbId = normalizeCompanionKbId(selectValue(event), HUMAN_PREFIX)
   }
 
   async function handleCreateNarrativeSubmit(event: SubmitEvent) {
@@ -153,9 +153,9 @@
       return
     }
     if (narrativeKind === 'companion_chat') {
-      const companionAs = companionAsKbId.trim()
-      const companionWith = companionWithKbId.trim()
-      if (!kbPrefixFilled(COMPANION_PREFIX, companionAs) || !kbPrefixFilled(HUMAN_PREFIX, companionWith)) {
+      const companionVoice = companionVoiceKbId.trim()
+      const companionPlayer = companionPlayerKbId.trim()
+      if (!kbPrefixFilled(COMPANION_PREFIX, companionVoice) || !kbPrefixFilled(HUMAN_PREFIX, companionPlayer)) {
         createNarrativeError =
           'Enter full KB ids, e.g. companion.mara and human.adam (prefixes may be edited).'
         return
@@ -168,8 +168,8 @@
         narrativeKind === 'companion_chat'
           ? {
               narrativeKind: 'companion_chat' as const,
-              companionAsKbId: companionAsKbId.trim(),
-              companionWithKbId: companionWithKbId.trim(),
+              companionVoiceKbId: companionVoiceKbId.trim(),
+              companionPlayerKbId: companionPlayerKbId.trim(),
             }
           : undefined
       const result = await setActiveNarrative(slug, options)
@@ -290,11 +290,11 @@
           {#if hasCompanionDataset && narrativeKind === 'companion_chat'}
             <label>
               Companion KB id
-              <input type="text" name="companion-as-kb" value={companionAsKbId} oninput={handleCompanionAsKbIdInput} placeholder="companion.mara" autocomplete="off" disabled={createNarrativeBusy} />
+              <input type="text" name="companion-voice-kb" value={companionVoiceKbId} oninput={handleCompanionVoiceKbIdInput} placeholder="companion.mara" autocomplete="off" disabled={createNarrativeBusy} />
             </label>
             <label>
               Human KB id
-              <input type="text" name="companion-with-kb" value={companionWithKbId} oninput={handleCompanionWithKbIdInput} placeholder="human.adam" autocomplete="off" disabled={createNarrativeBusy} />
+              <input type="text" name="companion-player-kb" value={companionPlayerKbId} oninput={handleCompanionPlayerKbIdInput} placeholder="human.adam" autocomplete="off" disabled={createNarrativeBusy} />
             </label>
           {/if}
           {#if createNarrativeError}

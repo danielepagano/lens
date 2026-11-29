@@ -220,21 +220,27 @@ OPT_SUMMARY_GUIDE = (
 # --pass
 OPT_PASS = "Have the GM respond now (call the LLM)"
 
-# --as
-OPT_AS_CHAT = (
+# --voice
+OPT_VOICE = (
     "KB id of the character the AI will voice "
-    "(e.g. npc.bob, pc.alice)"
+    "(e.g. npc.bob, companion.mara)"
 )
+
+# --player
+OPT_PLAYER = (
+    "KB id of the counterpart character the user plays "
+    "(e.g. pc.amy); triggers session mode"
+)
+
+# --as
+OPT_AS_CHAT = "Deprecated: use --voice"
 OPT_AS_PLAY = (
     "PC key to attribute the prompt to (e.g. alice => [Alice]); "
     "must be a pinned pc.*"
 )
 
 # --with / -w
-OPT_WITH = (
-    "KB id of the counterpart character the user plays "
-    "(e.g. pc.amy); triggers session mode"
-)
+OPT_WITH = "Deprecated: use --player"
 
 # --narrate
 OPT_NARRATE = (
@@ -878,14 +884,14 @@ DESC_COMPRESS = (
 
 DESC_CHAT = (
     "Have the AI speak as a specific character in the current scene.\n\n"
-    "Use --as <kb.id> to specify which character the AI voices.  "
-    "Without --with, this is a one-shot inline response written "
+    "Use --voice <kb.id> to specify which character the AI voices.  "
+    "Without --player, this is a one-shot inline response written "
     "directly into the current node.\n\n"
-    "With --with <kb.id>, opens a session sub-node for a "
-    "back-and-forth conversation.  Inside the session, typing "
-    "text sends it as the --with character and the AI responds "
-    "as --as.  Subsequent calls without --with inside an open "
-    "session continue that session automatically.\n\n"
+    "With --player <kb.id> (the character you play), opens a session "
+    "sub-node for a back-and-forth conversation.  Inside the session, "
+    "typing text sends it as the player character and the AI responds "
+    "as the voiced character.  Subsequent calls without --player "
+    "inside an open session continue that session automatically.\n\n"
     "In-session only: --narrate formats the line as a plain "
     "blockquote (no [Character] prefix).  --wait appends without "
     "calling the LLM.\n\n"

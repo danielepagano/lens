@@ -224,6 +224,7 @@ export function optionShouldSuggest(
     if (t !== 'flag') return false
   }
 
+  if (o.deprecated) return false
   if (optionHiddenByMutualExclusion(o.name, def, state.completedOptions)) return false
 
   if (av?.require && !evalOptionGuard(av.require, stats, state.completedOptions)) return false
@@ -275,8 +276,13 @@ export function canonicalParamKeyForCliFlag(trigger: string, optionName: string)
       return 'summary_guide'
     case 'aggressiveness':
       return 'aggressiveness'
+    case 'voice':
+      return trigger === 'chat' ? 'voice_kb_id' : undefined
+    case 'player':
+      return trigger === 'chat' ? 'player_kb_id' : undefined
     case 'with':
-      return 'with_kb_id'
+      // Deprecated chat spelling of --player.
+      return trigger === 'chat' ? 'player_kb_id' : undefined
     case 'narrate':
       return 'narrate'
     case 'wait':
@@ -285,7 +291,8 @@ export function canonicalParamKeyForCliFlag(trigger: string, optionName: string)
       return trigger === 'advance' ? 'increment' : undefined
     case 'as':
       if (trigger === 'play') return 'as_pc'
-      if (trigger === 'chat') return 'as_kb_id'
+      // Deprecated chat spelling of --voice.
+      if (trigger === 'chat') return 'voice_kb_id'
       return undefined
     default:
       return undefined
