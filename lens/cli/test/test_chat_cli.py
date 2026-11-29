@@ -5,6 +5,7 @@ Run as subprocesses against the fake LLM, like the other CLI tests here.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,12 @@ from pathlib import Path
 from lens.testing.fake_llm import FakeLLMServer
 
 _LENS_CMD = [sys.executable, "-W", "ignore::SyntaxWarning:pysbd", "-m", "lens.cli.main"]
+
+
+def _strip_ansi(text: str) -> str:
+    # CI forces Rich colour even through a pipe, which splits ``--voice`` into
+    # ``-`` + ``-voice`` spans; compare plain text.
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
 def _lens(project: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -79,9 +86,10 @@ class TestChatRoleFlags(unittest.TestCase):
     def test_help_lists_new_flags_only(self) -> None:
         out = _lens(self.project, "chat", "--help")
         self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertIn("--voice", out.stdout)
-        self.assertIn("--player", out.stdout)
-        self.assertNotIn("--with", out.stdout)
+        text = _strip_ansi(out.stdout)
+        self.assertIn("--voice", text)
+        self.assertIn("--player", text)
+        self.assertNotIn("--with", text)
 
     def test_legacy_pins_make_a_bare_chat_work(self) -> None:
         text = self.root_md.read_text(encoding="utf-8")
