@@ -8,7 +8,9 @@ on:
 
 jobs:
   poe-check:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where Playwright cannot install Chromium
+    # ("Playwright does not support chromium on ubuntu26.04-x64"). Revisit when it does.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
